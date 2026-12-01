@@ -1,0 +1,1515 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>週期表 3D 教室</title>
+<meta name="description" content="以 Three.js 與 Tone.js 打造的互動 3D 化學週期表教室：118 個元素、老師講解、隨堂測驗、焰色試驗與各式儀表。">
+<meta name="theme-color" content="#0d1320">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="週期表教室">
+<meta property="og:title" content="化學週期表 3D 教室">
+<meta property="og:description" content="互動 3D 化學教室：點元素、聽講解、做焰色試驗、玩隨堂測驗。">
+<meta property="og:image" content="icons/icon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --glass: rgba(16,22,34,.72);
+    --glass-2: rgba(28,36,54,.82);
+    --line: rgba(255,255,255,.12);
+    --text: #eef3ff;
+    --muted: #a9b4cc;
+    --accent: #ffd43b;
+    --ok: #51cf66;
+    --bad: #ff6b6b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0d1320;color:var(--text);
+    font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;
+    -webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none}
+  #app{position:fixed;inset:0}
+  #app canvas{display:block;width:100%;height:100%;outline:none}
+  .panel{background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+  :root{--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+  #title{position:fixed;left:calc(16px + var(--sl));top:calc(14px + var(--st));padding:10px 14px;max-width:min(360px,calc(100vw - 32px));pointer-events:none}
+  #title h1{margin:0;font-size:18px;font-weight:900;letter-spacing:.04em}
+  #title p{margin:4px 0 0;font-size:12px;color:var(--muted);line-height:1.5}
+  #toolbar{position:fixed;right:calc(16px + var(--sr));top:calc(14px + var(--st));display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+  .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  button.btn{appearance:none;border:1px solid var(--line);background:var(--glass-2);color:var(--text);
+    font:inherit;font-size:13px;font-weight:700;padding:9px 12px;border-radius:11px;cursor:pointer;
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:center;gap:6px;
+    transition:transform .12s,background .2s,border-color .2s;white-space:nowrap}
+  button.btn:hover{background:rgba(52,64,92,.9);border-color:rgba(255,255,255,.25)}
+  button.btn:active{transform:scale(.96)}
+  button.btn.primary{background:linear-gradient(135deg,#ffd43b,#ff922b);color:#1b1404;border-color:transparent}
+  button.btn.on{border-color:var(--accent);box-shadow:0 0 0 2px rgba(255,212,59,.25) inset}
+  #legend{position:fixed;left:calc(16px + var(--sl));right:calc(16px + var(--sr));bottom:calc(14px + var(--sb));display:flex;gap:6px;overflow-x:auto;padding:6px;
+    scrollbar-width:none;justify-content:center}
+  #legend::-webkit-scrollbar{display:none}
+  .chip{flex:none;display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;font-size:12px;font-weight:700;
+    background:var(--glass-2);border:1px solid var(--line);cursor:pointer;color:var(--text)}
+  .chip i{width:10px;height:10px;border-radius:3px;display:block}
+  .chip.on{border-color:#fff;background:rgba(255,255,255,.18)}
+  #info{position:fixed;right:calc(16px + var(--sr));top:calc(120px + var(--st));width:300px;max-height:calc(100dvh - 200px);overflow:auto;padding:14px;display:none}
+  #info .grip{display:none}
+  .hide{display:none!important}
+  #net{position:fixed;left:50%;top:calc(8px + var(--st));transform:translateX(-50%);padding:4px 10px;font-size:12px;border-radius:999px;background:#7a2b2b;color:#fff;display:none;z-index:8}
+  #info.show{display:block;animation:pop .25s ease}
+  @keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  #info .head{display:flex;gap:12px;align-items:center}
+  #info .tile{width:74px;height:74px;border-radius:12px;color:#141414;display:flex;flex-direction:column;justify-content:center;align-items:center;flex:none;position:relative}
+  #info .tile b{font-size:32px;line-height:1;font-weight:900}
+  #info .tile span{font-size:13px;font-weight:700}
+  #info .tile em{position:absolute;left:6px;top:4px;font-style:normal;font-size:11px;font-weight:700}
+  #info h2{margin:0;font-size:20px}
+  #info .cat{font-size:12px;color:var(--muted)}
+  #info dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:12px 0 8px;font-size:13px}
+  #info dt{color:var(--muted)}
+  #info dd{margin:0;font-weight:700}
+  #info .fact{font-size:13px;line-height:1.6;background:rgba(255,255,255,.06);padding:8px 10px;border-radius:10px}
+  #info .acts{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+  #info .close{position:absolute;right:8px;top:6px;background:none;border:0;color:var(--muted);font-size:20px;cursor:pointer}
+  #quizbar{position:fixed;left:50%;top:14px;transform:translateX(-50%);padding:10px 16px;display:none;text-align:center;min-width:260px;max-width:calc(100vw - 32px)}
+  #quizbar.show{display:block}
+  @media (max-width:1180px) and (min-width:761px){ #quizbar{top:110px} }
+  #quizbar .q{font-size:17px;font-weight:900}
+  #quizbar .s{font-size:12px;color:var(--muted);margin-top:2px}
+  #tip{position:fixed;pointer-events:none;padding:5px 9px;font-size:12px;border-radius:8px;background:rgba(0,0,0,.75);display:none;white-space:nowrap;z-index:5}
+  #bubbles{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+  .bubble{position:absolute;transform:translate(-50%,-100%);background:#fff;color:#1d2433;padding:7px 11px;border-radius:12px;
+    font-size:13px;font-weight:700;line-height:1.45;max-width:230px;box-shadow:0 6px 18px rgba(0,0,0,.3);display:none;text-align:left}
+  .bubble::after{content:"";position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);border:7px solid transparent;border-bottom:0;border-top-color:#fff}
+  .bubble small{display:block;font-size:11px;color:#7b8499;font-weight:700}
+  .bubble.teacher{background:#fff7d6}
+  .bubble.teacher::after{border-top-color:#fff7d6}
+  #flash{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .4s}
+  #start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:20;
+    background:radial-gradient(circle at 50% 30%,rgba(40,60,100,.85),rgba(6,10,18,.96))}
+  #start .card{max-width:520px;margin:16px;padding:26px;text-align:center}
+  #start h1{margin:0 0 6px;font-size:28px;font-weight:900}
+  #start .sub{color:var(--muted);font-size:14px;margin-bottom:16px}
+  #start ul{text-align:left;font-size:14px;line-height:1.8;color:#d6deef;padding-left:20px;margin:0 0 18px}
+  #start .load{font-size:12px;color:var(--muted);margin-top:10px}
+  #start .mini{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:0 auto 16px;max-width:300px}
+  #start .mini div{aspect-ratio:1;border-radius:6px;font-weight:900;color:#141414;display:flex;align-items:center;justify-content:center;font-size:14px}
+  #err{position:fixed;inset:auto 16px 70px 16px;display:none;padding:12px;color:#ffd6d6}
+  /* ---------- RWD ---------- */
+  @media (min-width:1600px){
+    #title h1{font-size:22px} #title p{font-size:14px} #title{max-width:440px}
+    button.btn{font-size:15px;padding:11px 15px}
+    #info{width:360px} #info dl{font-size:15px} #info .fact{font-size:15px}
+    .chip{font-size:14px;padding:8px 13px}
+  }
+  @media (max-width:1100px) and (min-width:761px){
+    #title p{display:none}
+    #info{width:270px}
+  }
+  @media (max-width:760px){
+    #title{top:calc(10px + var(--st));left:calc(10px + var(--sl));padding:8px 10px;max-width:calc(100vw - 214px)}
+    #title h1{font-size:13px}
+    #title p{display:none}
+    #toolbar{right:calc(10px + var(--sr));top:calc(10px + var(--st));gap:6px}
+    button.btn{font-size:12px;padding:8px 9px}
+    #toolbar .label{display:none}
+    #info{left:calc(10px + var(--sl));right:calc(10px + var(--sr));top:auto;bottom:calc(58px + var(--sb));width:auto;max-height:46dvh;padding:12px}
+    #info .grip{display:block;width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.3);margin:-4px auto 8px;cursor:pointer}
+    #info.mini dl,#info.mini .fact,#info.mini .acts{display:none}
+    #info dl{grid-template-columns:auto 1fr auto 1fr}
+    #legend{justify-content:flex-start;left:calc(6px + var(--sl));right:calc(6px + var(--sr));bottom:calc(8px + var(--sb))}
+    #quizbar{top:auto;bottom:calc(62px + var(--sb))}
+    #quizbar .q{font-size:15px}
+    #start h1{font-size:22px} #start ul{font-size:13px}
+    .bubble{max-width:180px;font-size:12px}
+  }
+  @media (max-width:360px){
+    button.btn{padding:7px 7px;font-size:11px}
+    #title{max-width:calc(100vw - 190px)}
+  }
+  /* 手機橫向（高度很矮） */
+  @media (max-height:520px) and (orientation:landscape){
+    #title p{display:none}
+    #title{padding:6px 10px} #title h1{font-size:13px}
+    #toolbar{flex-direction:row;gap:6px}
+    #toolbar .label{display:none}
+    button.btn{padding:7px 9px;font-size:12px}
+    #info{left:auto;right:calc(10px + var(--sr));top:calc(56px + var(--st));bottom:auto;width:270px;max-height:calc(100dvh - 110px)}
+    #info dl{grid-template-columns:auto 1fr}
+    #legend{bottom:calc(4px + var(--sb));padding:3px}
+    .chip{padding:4px 8px;font-size:11px}
+    #quizbar{top:calc(56px + var(--st));bottom:auto}
+    #start .card{padding:16px} #start ul,#start .mini{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){ #info.show{animation:none} }
+</style>
+<script src="https://unpkg.com/tone@14.8.49/build/Tone.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="app"></div>
+<div id="bubbles"></div>
+<div id="flash"></div>
+
+<div id="title" class="panel">
+  <h1>⚗️ 化學週期表 3D 教室</h1>
+  <p>點選牆上元素方塊認識元素；點老師、同學、風扇、門、窗簾、燒杯、本生燈、冷氣與電燈開關試試看。燒杯、燒瓶、分子模型與空椅子可拖曳移動。</p>
+</div>
+
+<div id="toolbar">
+  <div class="row">
+    <button class="btn primary" id="bHome" title="回到全景">🏠<span class="label">全景</span></button>
+    <button class="btn" id="bTable" title="週期表">🧱<span class="label">週期表</span></button>
+    <button class="btn" id="bLab" title="實驗桌">🧪<span class="label">實驗桌</span></button>
+    <button class="btn" id="bStage" title="講台視角">👩‍🏫<span class="label">講台</span></button>
+  </div>
+  <div class="row">
+    <button class="btn" id="bQuiz" title="隨堂測驗">❓<span class="label">隨堂測驗</span></button>
+    <button class="btn" id="bTour" title="自動導覽">🎬<span class="label">導覽</span></button>
+    <button class="btn on" id="bSound" title="聲音開關">🔊<span class="label">聲音</span></button>
+    <button class="btn" id="bFull" title="全螢幕">⛶<span class="label">全螢幕</span></button>
+    <button class="btn hide" id="bInstall" title="安裝為 App">📲<span class="label">安裝</span></button>
+  </div>
+</div>
+
+<div id="quizbar" class="panel"><div class="q" id="quizQ"></div><div class="s" id="quizS"></div></div>
+
+<div id="info" class="panel">
+  <div class="grip" id="infoGrip" title="收合／展開"></div>
+  <button class="close" id="infoClose" aria-label="關閉">×</button>
+  <div class="head">
+    <div class="tile" id="iTile"><em id="iZ"></em><b id="iSym"></b><span id="iZh"></span></div>
+    <div><h2 id="iName"></h2><div class="cat" id="iCat"></div></div>
+  </div>
+  <dl id="iDl"></dl>
+  <div class="fact" id="iFact"></div>
+  <div class="acts">
+    <button class="btn" id="bFlame">🔥 焰色試驗</button>
+    <button class="btn" id="bSpeak">🗣️ 老師講解</button>
+  </div>
+</div>
+
+<div id="legend"></div>
+<div id="tip"></div>
+<div id="net">⚠ 離線模式：使用快取內容</div>
+<div id="err" class="panel"></div>
+
+<div id="start">
+  <div class="card panel">
+    <div class="mini" id="mini"></div>
+    <h1>化學週期表 3D 教室</h1>
+    <div class="sub">Three.js 即時 3D 場景 · Tone.js 互動音效</div>
+    <ul>
+      <li>🖱️ 桌機：拖曳旋轉、滾輪縮放、右鍵平移</li>
+      <li>📱 手機：單指旋轉、雙指縮放／平移</li>
+      <li>🏠 右上角按鈕可隨時回到全景或切換視角</li>
+      <li>🧱 點元素方塊：老師講解、原子模型與各螢幕同步更新</li>
+    </ul>
+    <button class="btn primary" id="bStart" style="margin:0 auto;font-size:16px;padding:12px 26px" disabled>載入中…</button>
+    <div class="load" id="loadMsg">正在建立教室模型…</div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const $ = id => document.getElementById(id);
+const isMobile = matchMedia('(pointer:coarse)').matches || innerWidth < 760;
+const FONT = '"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif';
+window.addEventListener('error', e => { const b=$('err'); b.style.display='block'; b.textContent='錯誤：'+e.message; });
+
+/* =========================================================
+   1. 元素資料
+   ========================================================= */
+const SYM = `H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr
+Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg
+Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og`.trim().split(/\s+/);
+const ZH = `氫 氦 鋰 鈹 硼 碳 氮 氧 氟 氖 鈉 鎂 鋁 矽 磷 硫 氯 氬 鉀 鈣 鈧 鈦 釩 鉻 錳 鐵 鈷 鎳 銅 鋅 鎵 鍺 砷 硒 溴 氪 銣 鍶 釔 鋯
+鈮 鉬 鎝 釕 銠 鈀 銀 鎘 銦 錫 銻 碲 碘 氙 銫 鋇 鑭 鈰 鐠 釹 鉕 釤 銪 釓 鋱 鏑 鈥 鉺 銩 鐿 鎦 鉿 鉭 鎢 錸 鋨 銥 鉑 金 汞
+鉈 鉛 鉍 釙 砈 氡 鍅 鐳 錒 釷 鏷 鈾 錼 鈽 鋂 鋦 鉳 鉲 鑀 鐨 鍆 鍩 鐒 鑪 𨧀 𨭎 𨨏 𨭆 䥑 鐽 錀 鎶 鉨 鈇 鏌 鉝 鿬 鿫`.trim().split(/\s+/);
+const MASS = [1.008,4.0026,6.94,9.0122,10.81,12.011,14.007,15.999,18.998,20.180,
+22.990,24.305,26.982,28.085,30.974,32.06,35.45,39.948,39.098,40.078,
+44.956,47.867,50.942,51.996,54.938,55.845,58.933,58.693,63.546,65.38,
+69.723,72.630,74.922,78.971,79.904,83.798,85.468,87.62,88.906,91.224,
+92.906,95.95,98,101.07,102.91,106.42,107.87,112.41,114.82,118.71,
+121.76,127.60,126.90,131.29,132.91,137.33,138.91,140.12,140.91,144.24,
+145,150.36,151.96,157.25,158.93,162.50,164.93,167.26,168.93,173.05,
+174.97,178.49,180.95,183.84,186.21,190.23,192.22,195.08,196.97,200.59,
+204.38,207.2,208.98,209,210,222,223,226,227,232.04,
+231.04,238.03,237,244,243,247,247,251,252,257,
+258,259,266,267,268,269,270,277,278,281,
+282,285,286,289,290,293,294,294];
+
+const CATS = {
+  alkali:{zh:'鹼金屬',c:'#ff6b6b'}, alkaline:{zh:'鹼土金屬',c:'#ffa94d'}, transition:{zh:'過渡金屬',c:'#ffd43b'},
+  post:{zh:'貧金屬',c:'#a9e34b'}, metalloid:{zh:'類金屬',c:'#20c997'}, nonmetal:{zh:'非金屬',c:'#4dabf7'},
+  halogen:{zh:'鹵素',c:'#9775fa'}, noble:{zh:'惰性氣體',c:'#f06595'}, lanth:{zh:'鑭系元素',c:'#66d9e8'}, actin:{zh:'錒系元素',c:'#d2b48c'}
+};
+const inList = (z, arr) => arr.includes(z);
+function categoryOf(z){
+  if (inList(z,[3,11,19,37,55,87])) return 'alkali';
+  if (inList(z,[4,12,20,38,56,88])) return 'alkaline';
+  if (z>=57 && z<=71) return 'lanth';
+  if (z>=89 && z<=103) return 'actin';
+  if (inList(z,[2,10,18,36,54,86,118])) return 'noble';
+  if (inList(z,[9,17,35,53,85,117])) return 'halogen';
+  if (inList(z,[1,6,7,8,15,16,34])) return 'nonmetal';
+  if (inList(z,[5,14,32,33,51,52])) return 'metalloid';
+  if (inList(z,[13,31,49,50,81,82,83,84,113,114,115,116])) return 'post';
+  return 'transition';
+}
+function placeOf(z){
+  const period = z<=2?1:z<=10?2:z<=18?3:z<=36?4:z<=54?5:z<=86?6:7;
+  const starts=[0,1,3,11,19,37,55,87]; const s=starts[period];
+  let group=null,row=period,col;
+  if(period===1) group = z===1?1:18;
+  else if(period<=3){ const i=z-s; group = i<2?i+1:i+11; }
+  else if(period<=5) group = z-s+1;
+  else { const i=z-s; if(i<2) group=i+1; else if(i<=16){ row = period===6?8.5:9.5; col=3+(i-2);} else group=i-13; }
+  if(group) col=group;
+  return {period,group,row,col};
+}
+const SUP='⁰¹²³⁴⁵⁶⁷⁸⁹'; const sup=n=>String(n).split('').map(d=>SUP[d]).join('');
+const ORDER=[[1,0],[2,0],[2,1],[3,0],[3,1],[4,0],[3,2],[4,1],[5,0],[4,2],[5,1],[6,0],[4,3],[5,2],[6,1],[7,0],[5,3],[6,2],[7,1]];
+const L='spdf';
+const SHELL_FIX={24:[2,8,13,1],29:[2,8,18,1],41:[2,8,18,12,1],42:[2,8,18,13,1],44:[2,8,18,15,1],45:[2,8,18,16,1],46:[2,8,18,18],47:[2,8,18,18,1],78:[2,8,18,32,17,1],79:[2,8,18,32,18,1]};
+const CFG_FIX={24:'[Ar] 3d⁵ 4s¹',29:'[Ar] 3d¹⁰ 4s¹',41:'[Kr] 4d⁴ 5s¹',42:'[Kr] 4d⁵ 5s¹',44:'[Kr] 4d⁷ 5s¹',45:'[Kr] 4d⁸ 5s¹',46:'[Kr] 4d¹⁰',47:'[Kr] 4d¹⁰ 5s¹',78:'[Xe] 4f¹⁴ 5d⁹ 6s¹',79:'[Xe] 4f¹⁴ 5d¹⁰ 6s¹'};
+function fill(z){ let left=z; const subs=[]; for(const [n,l] of ORDER){ if(left<=0)break; const e=Math.min(2*(2*l+1),left); subs.push([n,l,e]); left-=e; } return subs; }
+function electron(z){
+  const subs=fill(z); const shells=[];
+  subs.forEach(([n,,e])=>{ shells[n-1]=(shells[n-1]||0)+e; });
+  for(let i=0;i<shells.length;i++) shells[i]=shells[i]||0;
+  const nobles=[2,10,18,36,54,86]; const nobleSym={2:'He',10:'Ne',18:'Ar',36:'Kr',54:'Xe',86:'Rn'};
+  let core=0; for(const n of nobles) if(n<z) core=n;
+  const k = core?fill(core).length:0;
+  const rest = subs.slice(k).map(([n,l,e])=>`${n}${L[l]}${sup(e)}`).join(' ');
+  const cfg = (core?`[${nobleSym[core]}] `:'')+rest;
+  return {shells: SHELL_FIX[z]||shells, cfg: CFG_FIX[z]||cfg};
+}
+const GAS=[1,2,7,8,9,10,17,18,36,54,86], LIQ=[35,80];
+function stateOf(z){ if(z>=104) return '未知（人造）'; if(GAS.includes(z)) return '氣體'; if(LIQ.includes(z)) return '液體'; return '固體'; }
+const FACTS={
+  1:'宇宙中含量最多的元素，約占普通物質質量的 75%，也是太陽的燃料。',
+  2:'比空氣輕又不可燃，常用來灌氣球與冷卻超導磁鐵。',
+  3:'最輕的金屬，是手機與電動車鋰電池的關鍵材料，焰色呈洋紅色。',
+  4:'質輕而堅硬，常用於太空望遠鏡的鏡面。',
+  5:'硼酸可作消毒劑，焰色試驗呈綠色。',
+  6:'生命的骨架！鑽石、石墨與石墨烯都是碳的同素異形體。',
+  7:'約占空氣體積的 78%，液態氮可用來急速冷凍。',
+  8:'約占空氣體積的 21%，是生物呼吸與燃燒所必需的。',
+  9:'電負度最大的元素，含氟牙膏能幫助預防蛀牙。',
+  10:'通電時發出橘紅色光，是霓虹燈名稱的由來。',
+  11:'活性大、遇水劇烈反應，焰色試驗呈明亮的黃色。',
+  12:'燃燒時發出耀眼白光，早期用作攝影閃光粉。',
+  13:'地殼中含量最多的金屬元素，鋁罐可以回收再利用。',
+  14:'半導體晶片的核心材料，臺灣的晶圓產業就靠它。',
+  15:'白磷在空氣中會自燃，紅磷則用在火柴盒側面。',
+  16:'火山附近常見的黃色固體，燃燒產生二氧化硫。',
+  17:'黃綠色有毒氣體，可用於自來水消毒。',
+  18:'空氣中含量最多的稀有氣體，常填充在燈泡中。',
+  19:'焰色試驗呈淡紫色，香蕉富含鉀離子。',
+  20:'骨骼和牙齒的主要成分，焰色呈磚紅色。',
+  22:'強度高又耐腐蝕，常用於人工關節與眼鏡框。',
+  26:'地球核心的主要成分，血紅素中的鐵負責運送氧氣。',
+  29:'導電性佳，常用於電線；焰色試驗呈綠色。',
+  30:'鍍在鐵上可防鏽，稱為「鍍鋅鐵」或白鐵。',
+  35:'常溫下唯一呈液態的非金屬元素，紅棕色且具刺激性。',
+  38:'焰色為鮮紅色，常用於煙火。',
+  47:'所有金屬中導電、導熱性最好的元素。',
+  50:'錫箔與焊錫的原料，青銅就是銅錫合金。',
+  53:'缺碘會引起甲狀腺腫大，所以食鹽常添加碘。',
+  54:'用於汽車氙氣頭燈與離子推進器。',
+  55:'銫原子鐘是國際「秒」的定義基準。',
+  56:'硫酸鋇可作腸胃 X 光攝影的顯影劑，焰色呈黃綠色。',
+  74:'所有金屬中熔點最高（約 3422 °C），用於燈絲。',
+  78:'鉑是優良的催化劑，用於汽車觸媒轉化器。',
+  79:'延展性極佳，1 公克的金可以拉成數公里長的細絲。',
+  80:'常溫下唯一呈液態的金屬，舊式溫度計曾使用它。',
+  82:'密度大，可以阻擋輻射，但具有毒性。',
+  86:'具放射性的氣體，可能累積在通風不良的地下室。',
+  88:'由居禮夫婦發現，具強烈放射性。',
+  92:'核能發電的主要燃料，鈾-235 可以進行核分裂。',
+  94:'人造元素，可用於核反應爐與太空探測器電源。',
+  118:'目前已知原子序最大的元素，只存在極短時間。'
+};
+const CAT_FACT={alkali:'最外層只有 1 個電子，活性很大，容易失去電子形成 +1 價離子。',alkaline:'最外層有 2 個電子，容易形成 +2 價離子。',transition:'位於週期表中央，多數具有金屬光澤、可形成多種氧化數與彩色化合物。',post:'質地較軟、熔點較低的金屬。',metalloid:'性質介於金屬與非金屬之間，常作為半導體。',nonmetal:'多數為不良導體，容易得到電子或形成共價鍵。',halogen:'最外層有 7 個電子，極易得到 1 個電子形成 -1 價離子。',noble:'最外層電子已填滿，化學性質非常穩定。',lanth:'又稱稀土元素，用於強力磁鐵、螢光粉與雷射。',actin:'皆具放射性，多數為人工合成元素。'};
+const FLAME={3:'#ff2050',5:'#4dff6a',11:'#ffc21a',19:'#c08cff',20:'#ff6a2a',29:'#2bff9a',37:'#d04aff',38:'#ff1438',55:'#8a7aff',56:'#b8ff4a',31:'#a06bff',49:'#5b6bff',12:'#ffffff'};
+
+const ELEMENTS = SYM.map((s,i)=>{ const z=i+1, p=placeOf(z), e=electron(z), cat=categoryOf(z);
+  return {z,sym:s,zh:ZH[i],mass:MASS[i],cat,...p,...e,state:stateOf(z),fact:FACTS[z]||CAT_FACT[cat]}; });
+const EL = z => ELEMENTS[z-1];
+
+// 發射光譜
+const SPEC={1:[410,434,486,656],2:[447,471,492,502,588,668,707],3:[460,610,671],10:[540,585,588,594,603,609,614,617,621,633,640,650,660,693,703],11:[589,589.6],19:[404,766,770],
+  29:[465,510,515,522,578],80:[405,436,546,577,579],38:[461,640,650,688],56:[455,493,553,614],7:[410,500,567,575,648,661],8:[436,533,595,616,645,700]};
+function spectrumOf(z){ if(SPEC[z]) return SPEC[z]; let s=z*9301+49297; const r=()=>((s=(s*9301+49297)%233280)/233280); const n=3+z%7; return Array.from({length:n},()=>390+r()*340).sort((a,b)=>a-b); }
+function wl2rgb(w){ let r=0,g=0,b=0;
+  if(w<440){r=-(w-440)/60;b=1}else if(w<490){g=(w-440)/50;b=1}else if(w<510){g=1;b=-(w-510)/20}else if(w<580){r=(w-510)/70;g=1}else if(w<645){r=1;g=-(w-645)/65}else{r=1}
+  let f = w<420?0.3+0.7*(w-380)/40 : w>700?0.3+0.7*(780-w)/80 : 1;
+  return `rgb(${Math.round(255*r*f)},${Math.round(255*g*f)},${Math.round(255*b*f)})`; }
+
+/* =========================================================
+   2. 渲染器 / 場景 / 鏡頭 / 控制
+   ========================================================= */
+const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile?1.6:2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+$('app').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environment = envTex;
+
+const camera = new THREE.PerspectiveCamera(isMobile?60:50, innerWidth/innerHeight, 0.05, 200);
+const VIEWS = {
+  home:{p:[11.5,10,14.5], t:[0,1.2,0], maxK:2.0},
+  table:{p:[0,2.45,-1.0], t:[0,2.45,-7], maxK:2.2},
+  lab:{p:[3.7,2.35,-0.5], t:[6.6,1.15,-1.0]},
+  stage:{p:[0,2.1,3.2], t:[0,1.7,-5]},
+  students:{p:[-1.5,2.6,-5.6], t:[0,0.9,1.5]},
+  back:{p:[0,2.2,-3.5], t:[0,2.0,7]},
+};
+// 直式螢幕自動把鏡頭拉遠
+function viewPos(v){ const V3=(x,y,z)=>new THREE.Vector3(x,y,z); const a=innerWidth/innerHeight; const p=V3(...v.p), t=V3(...v.t); if(a<1.25){ const k=Math.min(v.maxK||1.3,Math.pow(1.25/a,0.85)); p.sub(t).multiplyScalar(k).add(t); } return p; }
+camera.position.copy(viewPos(VIEWS.home));
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(...VIEWS.home.t);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.minDistance = 0.6; controls.maxDistance = 32;
+controls.maxPolarAngle = Math.PI*0.495;
+controls.screenSpacePanning = true;
+controls.rotateSpeed = isMobile?0.7:0.8;
+controls.zoomSpeed = 1.1;
+controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+
+/* ---------- 共用工具 ---------- */
+const V3 = (x,y,z)=>new THREE.Vector3(x,y,z);
+function std(color, rough=0.75, metal=0, extra={}){ return new THREE.MeshStandardMaterial({color, roughness:rough, metalness:metal, ...extra}); }
+function mesh(geo, mat, x=0,y=0,z=0, parent=scene, cast=true, recv=true){ const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.castShadow=cast; m.receiveShadow=recv; parent.add(m); return m; }
+const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
+const C=(rt,rb,h,s=24,open=false)=>new THREE.CylinderGeometry(rt,rb,h,s,1,open);
+const S=(r,w=20,h=14)=>new THREE.SphereGeometry(r,w,h);
+function group(x=0,y=0,z=0,parent=scene,ry=0){ const g=new THREE.Group(); g.position.set(x,y,z); g.rotation.y=ry; parent.add(g); return g; }
+const maxAniso = renderer.capabilities.getMaxAnisotropy();
+function makeCanvas(w,h){ const c=document.createElement('canvas'); c.width=w; c.height=h; const ctx=c.getContext('2d'); const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=maxAniso; return {c,ctx,tex,w,h}; }
+function makeScreen(w,h,pw,ph,parent,x,y,z,ry=0,bezel=0.05,bezelColor=0x14171d){
+  const cv=makeCanvas(pw,ph); const g=group(x,y,z,parent,ry);
+  mesh(B(w+bezel*2,h+bezel*2,0.05), std(bezelColor,0.35,0.4), 0,0,-0.026, g);
+  const s=mesh(new THREE.PlaneGeometry(w,h), new THREE.MeshBasicMaterial({map:cv.tex,toneMapped:false}),0,0,0.002,g,false,false);
+  return {...cv, group:g, mesh:s};
+}
+function rr(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+const interactive=[];
+function clickable(obj, fn, tip){ obj.userData.click=fn; if(tip) obj.userData.tip=tip; interactive.push(obj); return obj; }
+function draggable(obj, y, bounds, tip){ obj.userData.drag={y,bounds}; if(tip) obj.userData.tip=tip; if(!interactive.includes(obj)) interactive.push(obj); return obj; }
+const noPick = o => { o.traverse(c=>c.userData.noPick=true); return o; };
+const ease = k => k<.5 ? 4*k*k*k : 1-Math.pow(-2*k+2,3)/2;
+const lerp = (a,b,k)=>a+(b-a)*k;
+const damp = (a,b,l,dt)=>lerp(a,b,1-Math.exp(-l*dt));
+
+/* =========================================================
+   3. 音訊（Tone.js）+ 語音
+   ========================================================= */
+const AU={on:true,ready:false};
+async function initAudio(){
+  if(!window.Tone) return;
+  try{
+    await Tone.start();
+    AU.master=new Tone.Gain(0.9).toDestination();
+    AU.wave=new Tone.Waveform(512); AU.master.connect(AU.wave);
+    AU.rev=new Tone.Reverb({decay:2.2,wet:0.22}).connect(AU.master);
+    AU.poly=new Tone.PolySynth(Tone.Synth,{oscillator:{type:'triangle'},envelope:{attack:0.005,decay:0.25,sustain:0.25,release:1.2}}).connect(AU.rev); AU.poly.volume.value=-10;
+    AU.bell=new Tone.FMSynth({harmonicity:3.01,modulationIndex:10,envelope:{attack:0.001,decay:0.5,sustain:0,release:0.8}}).connect(AU.rev); AU.bell.volume.value=-16;
+    AU.buzz=new Tone.Synth({oscillator:{type:'square'},envelope:{attack:0.01,decay:0.2,sustain:0.3,release:0.2}}).connect(AU.master); AU.buzz.volume.value=-20;
+    AU.blip=new Tone.Synth({oscillator:{type:'sine'},envelope:{attack:0.001,decay:0.07,sustain:0,release:0.04}}).connect(AU.rev); AU.blip.volume.value=-18;
+    AU.click=new Tone.MembraneSynth({pitchDecay:0.01,octaves:2,envelope:{attack:0.001,decay:0.08,sustain:0}}).connect(AU.master); AU.click.volume.value=-14;
+    AU.fanF=new Tone.Filter(300,'lowpass').connect(AU.master); AU.fanN=new Tone.Noise('brown').connect(AU.fanF); AU.fanN.volume.value=-22;
+    AU.flameF=new Tone.Filter({frequency:700,type:'bandpass',Q:0.7}).connect(AU.master); AU.flameN=new Tone.Noise('pink').connect(AU.flameF); AU.flameN.volume.value=-20;
+    AU.acF=new Tone.Filter(1400,'lowpass').connect(AU.master); AU.acN=new Tone.Noise('white').connect(AU.acF); AU.acN.volume.value=-38;
+    AU.door=new Tone.FMSynth({harmonicity:0.5,modulationIndex:12,envelope:{attack:0.05,decay:0.6,sustain:0,release:0.2}}).connect(AU.rev); AU.door.volume.value=-24;
+    AU.ready=true; updateLoops();
+  }catch(e){ console.warn('audio',e); }
+}
+function sfx(fn){ if(AU.ready&&AU.on){ try{ fn(AU, Tone.now()); }catch(e){} } }
+function loopNode(node,on){ if(!AU.ready||!node) return; try{ if(on&&AU.on){ if(node.state!=='started') node.start(); } else if(node.state==='started') node.stop(); }catch(e){} }
+function updateLoops(){ loopNode(AU.fanN, STATE.fans); loopNode(AU.flameN, STATE.flame); loopNode(AU.acN, STATE.ac); }
+const PENTA=['C','D','E','G','A'];
+function elementNote(el){ const step=(el.group||3)-1 + (el.row>8?2:0); return PENTA[step%5]+(3+Math.floor(step/5)); }
+let zhVoice=null;
+function pickVoice(){ if(!('speechSynthesis' in window)) return; const vs=speechSynthesis.getVoices(); zhVoice=vs.find(v=>/zh[-_]TW/i.test(v.lang))||vs.find(v=>/zh[-_](HK|Hant)/i.test(v.lang))||vs.find(v=>/^zh/i.test(v.lang))||null; }
+if('speechSynthesis' in window){ pickVoice(); speechSynthesis.onvoiceschanged=pickVoice; }
+function say(text,pitch=1.05,rate=1.08){
+  if(!AU.on||!('speechSynthesis' in window)) return;
+  try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text.replace(/[（）]/g,' ')); u.lang='zh-TW'; if(zhVoice) u.voice=zhVoice; u.rate=rate; u.pitch=pitch; speechSynthesis.speak(u); }catch(e){}
+}
+
+/* =========================================================
+   4. 狀態
+   ========================================================= */
+const STATE={ selected:null, filter:null, fans:true, flame:false, lights:true, ac:true, door:false, curtains:[1,1,1], beaker:0, stir:false, quiz:null, tour:null };
+
+/* =========================================================
+   5. 教室建築
+   ========================================================= */
+const ROOM={w:16,d:14,h:4.2};
+const HX=ROOM.w/2, HZ=ROOM.d/2;
+
+// 天空背景 + 室外地面
+{ const cv=makeCanvas(16,256); const g=cv.ctx.createLinearGradient(0,0,0,256);
+  g.addColorStop(0,'#5d8fd6'); g.addColorStop(0.55,'#a9cdf2'); g.addColorStop(1,'#e8f1fb');
+  cv.ctx.fillStyle=g; cv.ctx.fillRect(0,0,16,256); scene.background=cv.tex; }
+{ const cv=makeCanvas(512,512); const x=cv.ctx; x.fillStyle='#6d9a52'; x.fillRect(0,0,512,512);
+  for(let i=0;i<4000;i++){ x.fillStyle=`hsla(${90+Math.random()*30},40%,${30+Math.random()*25}%,.5)`; x.fillRect(Math.random()*512,Math.random()*512,2,2+Math.random()*3); }
+  cv.tex.wrapS=cv.tex.wrapT=THREE.RepeatWrapping; cv.tex.repeat.set(16,16);
+  const g=mesh(new THREE.PlaneGeometry(120,120), std(0xffffff,1,0,{map:cv.tex}),0,-0.02,0,scene,false,true); g.rotation.x=-Math.PI/2;
+  // 走廊步道
+  const p=mesh(new THREE.PlaneGeometry(4,40), std(0xb8b0a2,0.95),10.2,-0.01,0,scene,false,true); p.rotation.x=-Math.PI/2;
+  // 室外樹木
+  const trunkM=std(0x6b4a2b,0.9), leafM=std(0x3f7d3a,0.85), leafM2=std(0x5a9a45,0.85);
+  [[-13,-6],[-14,1],[-12.5,7],[-4,-12],[5,-11.5],[13.5,-8],[-8,13],[6,13.5],[14,10]].forEach(([x,z],i)=>{
+    const t=group(x,0,z); mesh(C(0.18,0.25,2.2,10),trunkM,0,1.1,0,t);
+    mesh(S(1.4,14,10),i%2?leafM:leafM2,0,2.9,0,t); mesh(S(1.0,12,8),leafM2,0.6,3.6,0.3,t); });
+}
+
+// 木地板
+const floorTex=(()=>{ const cv=makeCanvas(1024,1024); const x=cv.ctx;
+  const pw=1024/8, ph=256;
+  for(let r=0;r<8;r++){ for(let k=-1;k<5;k++){ const off=(r%2)*ph/2; const y=k*ph+off;
+    const h=28+Math.random()*10; x.fillStyle=`hsl(${h},${38+Math.random()*12}%,${52+Math.random()*10}%)`; x.fillRect(r*pw,y,pw,ph);
+    for(let i=0;i<22;i++){ x.strokeStyle=`rgba(80,45,20,${0.05+Math.random()*0.08})`; x.lineWidth=1+Math.random()*2; x.beginPath(); const xx=r*pw+Math.random()*pw; x.moveTo(xx,y); x.bezierCurveTo(xx+8,y+ph*.3,xx-8,y+ph*.6,xx+4,y+ph); x.stroke(); }
+    x.fillStyle='rgba(40,20,5,.35)'; x.fillRect(r*pw,y,pw,3); } x.fillStyle='rgba(40,20,5,.4)'; x.fillRect(r*pw,0,3,1024); }
+  cv.tex.wrapS=cv.tex.wrapT=THREE.RepeatWrapping; cv.tex.repeat.set(4,3.5); return cv.tex; })();
+const floor=mesh(new THREE.PlaneGeometry(ROOM.w,ROOM.d), std(0xffffff,0.55,0,{map:floorTex}),0,0,0,scene,false,true); floor.rotation.x=-Math.PI/2;
+
+// 牆（有厚度，鏡頭在外側時自動隱藏 → 娃娃屋剖面效果）
+const wallTex=(()=>{ const cv=makeCanvas(256,256); const x=cv.ctx; x.fillStyle='#f1ece2'; x.fillRect(0,0,256,256);
+  for(let i=0;i<3000;i++){ x.fillStyle=`rgba(${Math.random()<.5?0:255},${Math.random()<.5?0:255},0,0.015)`; x.fillRect(Math.random()*256,Math.random()*256,2,2);} cv.tex.wrapS=cv.tex.wrapT=THREE.RepeatWrapping; cv.tex.repeat.set(6,2); return cv.tex; })();
+const wallM=std(0xffffff,0.92,0,{map:wallTex});
+const lowerM=std(0x8fb3a6,0.8);
+const WALLS=[];
+function wall(w,h,x,y,z,ry,test){ const g=group(x,0,z,scene,ry); const m=mesh(B(w,h,0.2),wallM,0,y,-0.1,g,false,true);
+  mesh(B(w,1.0,0.03),lowerM,0,0.5,0.005,g,false,true); // 牆裙
+  mesh(B(w,0.1,0.04),std(0x5b6d66,0.6),0,1.02,0.01,g,false,true);
+  mesh(B(w,0.12,0.04),std(0x47524e,0.6),0,0.06,0.015,g,false,true); // 踢腳板
+  WALLS.push({g,test}); return g; }
+wall(ROOM.w,ROOM.h,0,ROOM.h/2,-HZ,0, p=>p.z<-HZ);          // 前牆
+wall(ROOM.w,ROOM.h,0,ROOM.h/2,HZ,Math.PI, p=>p.z>HZ);      // 後牆
+wall(ROOM.d,ROOM.h,-HX,ROOM.h/2,0,Math.PI/2, p=>p.x<-HX);  // 左牆（窗）
+wall(ROOM.d,ROOM.h,HX,ROOM.h/2,0,-Math.PI/2, p=>p.x>HX);   // 右牆（門）
+const ceiling=mesh(B(ROOM.w,0.1,ROOM.d), std(0xf7f7f4,0.95),0,ROOM.h+0.05,0,scene,false,false);
+WALLS.push({g:ceiling,test:p=>p.y>ROOM.h});
+// 天花板格線
+{ const lm=new THREE.LineBasicMaterial({color:0xd6d6d0}); const pts=[];
+  for(let x=-HX;x<=HX;x+=1.2){ pts.push(V3(x,ROOM.h-0.001,-HZ),V3(x,ROOM.h-0.001,HZ)); }
+  for(let z=-HZ;z<=HZ;z+=1.2){ pts.push(V3(-HX,ROOM.h-0.001,z),V3(HX,ROOM.h-0.001,z)); }
+  const l=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),lm); ceiling.add(l); l.position.y=-ROOM.h-0.05; }
+
+// 講台
+const PLAT=0.15;
+mesh(B(11,PLAT,2.4), std(0x9b6b43,0.6),0,PLAT/2,-HZ+1.2);
+mesh(B(11,0.02,0.06), std(0xc9a26b,0.5),0,PLAT+0.005,-HZ+2.38);
+
+/* ---------- 光源 ---------- */
+const hemi=new THREE.HemisphereLight(0xe6efff,0x6b5a48,0.55); scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff0d8,2.6); sun.position.set(-14,11,3); sun.target.position.set(0,0,0);
+sun.castShadow=true; sun.shadow.mapSize.set(isMobile?1024:2048,isMobile?1024:2048);
+Object.assign(sun.shadow.camera,{left:-10,right:10,top:10,bottom:-10,near:1,far:40}); sun.shadow.bias=-0.0004; sun.shadow.normalBias=0.03;
+scene.add(sun,sun.target);
+const ceilLights=[], panelMats=[];
+[[-4.5,-3],[0,-3],[4.5,-3],[-4.5,2.5],[0,2.5],[4.5,2.5]].forEach(([x,z],i)=>{
+  const pm=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xfff6e6,emissiveIntensity:1.6}); panelMats.push(pm);
+  mesh(B(1.3,0.05,0.62), std(0xdcdcdc,0.5,0.3),x,ROOM.h-0.03,z,scene,false,false);
+  noPick(mesh(B(1.2,0.02,0.54), pm,x,ROOM.h-0.06,z,scene,false,false));
+  if(i===1||i===4||(!isMobile&&(i===0||i===5))){ const pl=new THREE.PointLight(0xfff3e0,isMobile?14:10,14,1.6); pl.position.set(x,ROOM.h-0.3,z); scene.add(pl); ceilLights.push(pl); }
+});
+
+/* =========================================================
+   6. 元素週期表牆
+   ========================================================= */
+const TILE=0.27, PITCH=0.3, TOPY=3.72, TABLEZ=-HZ+0.05;
+const colX = col => (col-9.5)*PITCH, rowY = row => TOPY-(row-1)*PITCH;
+// 底板
+mesh(B(18*PITCH+0.3, 9.5*PITCH+0.35, 0.04), std(0x1d2a3f,0.5,0.2),0,TOPY-4.25*PITCH,TABLEZ+0.02,scene,false,true);
+mesh(B(18*PITCH+0.42, 9.5*PITCH+0.47, 0.03), std(0xb8c2d0,0.3,0.8),0,TOPY-4.25*PITCH,TABLEZ+0.005,scene,false,true);
+// 族號、週期號
+const labelCv=makeCanvas(2048,128); { const x=labelCv.ctx; x.fillStyle='#cfd8e8'; x.font=`700 54px ${FONT}`; x.textAlign='center'; x.textBaseline='middle';
+  for(let g=1;g<=18;g++) x.fillText(g,(g-0.5)*2048/18,64); }
+mesh(new THREE.PlaneGeometry(18*PITCH,0.13), new THREE.MeshBasicMaterial({map:labelCv.tex,transparent:true,toneMapped:false}),0,TOPY+0.215,TABLEZ+0.045,scene,false,false);
+
+const tileGeo=new THREE.BoxGeometry(TILE,TILE,0.045);
+const sideMat=std(0x2a3346,0.5,0.3);
+const tiles=[];
+function drawTileCanvas(el){
+  const cv=makeCanvas(160,160); const x=cv.ctx, c=CATS[el.cat].c;
+  const g=x.createLinearGradient(0,0,160,160); g.addColorStop(0,c); g.addColorStop(1,shade(c,-18));
+  x.fillStyle=g; x.fillRect(0,0,160,160);
+  x.fillStyle='rgba(255,255,255,.22)'; x.fillRect(0,0,160,6); x.fillStyle='rgba(0,0,0,.18)'; x.fillRect(0,154,160,6);
+  x.fillStyle='#16181d'; x.textBaseline='top'; x.font=`700 26px ${FONT}`; x.textAlign='left'; x.fillText(el.z,10,8);
+  x.textAlign='right'; x.font=`700 17px ${FONT}`; x.fillText(el.mass>=100&&Number.isInteger(el.mass)?`(${el.mass})`:el.mass.toFixed(el.mass<10?3:2),152,12);
+  x.textAlign='center'; x.font=`900 ${el.sym.length>1?62:70}px ${FONT}`; x.textBaseline='middle'; x.fillText(el.sym,80,80);
+  x.font=`700 28px ${FONT}`; x.fillText(el.zh,80,134);
+  return cv;
+}
+function shade(hex,amt){ const n=parseInt(hex.slice(1),16); const f=v=>Math.max(0,Math.min(255,v+amt)); return `rgb(${f(n>>16)},${f(n>>8&255)},${f(n&255)})`; }
+function buildTiles(){
+  ELEMENTS.forEach(el=>{
+    const cv=drawTileCanvas(el);
+    const front=new THREE.MeshStandardMaterial({map:cv.tex,roughness:0.45,metalness:0.05,emissive:0xffffff,emissiveMap:cv.tex,emissiveIntensity:0.12});
+    const m=new THREE.Mesh(tileGeo,[sideMat,sideMat,sideMat,sideMat,front,sideMat]);
+    const x=colX(el.col), y=rowY(el.row);
+    m.position.set(x,y,TABLEZ+0.07); m.castShadow=true; m.receiveShadow=true;
+    m.userData={el,front,baseZ:TABLEZ+0.07,pop:0,hover:0,flash:0,dim:0};
+    scene.add(m); tiles.push(m);
+    clickable(m, ()=>onTileClick(el), `${el.z} ${el.sym} ${el.zh}`);
+  });
+  // 鑭系/錒系 指示
+  const sm=new THREE.MeshBasicMaterial({color:0x66d9e8}); const sa=new THREE.MeshBasicMaterial({color:0xd2b48c});
+  mesh(new THREE.PlaneGeometry(TILE,TILE*0.3),sm,colX(3),rowY(6),TABLEZ+0.05,scene,false,false);
+  mesh(new THREE.PlaneGeometry(TILE,TILE*0.3),sa,colX(3),rowY(7),TABLEZ+0.05,scene,false,false);
+  const lc=makeCanvas(256,128); lc.ctx.fillStyle='#cfd8e8'; lc.ctx.font=`700 46px ${FONT}`; lc.ctx.textAlign='center'; lc.ctx.textBaseline='middle'; lc.ctx.fillText('57-71',128,32); lc.ctx.fillText('89-103',128,96);
+  mesh(new THREE.PlaneGeometry(TILE,TILE*0.9), new THREE.MeshBasicMaterial({map:lc.tex,transparent:true,toneMapped:false}),colX(3),rowY(6.5),TABLEZ+0.051,scene,false,false);
+}
+// 週期表上方空隙的焦點顯示器
+const gapScreen = makeScreen(2.75,0.8,1100,320,scene,colX(7.5),rowY(2)+0.02,TABLEZ+0.06,0,0.03,0x0b0f18);
+
+/* =========================================================
+   7. 前牆：黑板、電視、時鐘
+   ========================================================= */
+const board = makeScreen(3.1,1.4,1100,500,scene,-5.25,2.25,-HZ+0.05,0,0.07,0xa9adb3);
+const boardTray=mesh(B(3.2,0.04,0.12), std(0xa9adb3,0.4,0.6),-5.25,1.5,-HZ+0.1);
+const chalkColors=[0xffffff,0xfff59d,0xff9e9e,0x9ed8ff];
+chalkColors.forEach((c,i)=>{ const ch=mesh(C(0.012,0.012,0.08,8),std(c,0.9),-6.2+i*0.12,1.535,-HZ+0.11); ch.rotation.z=Math.PI/2; });
+const eraser=group(-4.5,1.545,-HZ+0.11);
+mesh(B(0.16,0.035,0.06),std(0x3d4a6b,0.8),0,0.0175,0,eraser); mesh(B(0.16,0.02,0.06),std(0x2b2b2b,1),0,-0.005,0,eraser);
+clickable(eraser, ()=>{ eraseBoard(); }, '板擦：擦黑板');
+
+const tv = makeScreen(2.3,1.3,1100,620,scene,5.25,2.3,-HZ+0.06,0,0.05,0x111111);
+// 電視下方喇叭
+[-1.35,1.35].forEach(dx=>{ const sp=group(5.25+dx,2.3,-HZ+0.12); mesh(B(0.22,0.5,0.18),std(0x222428,0.6),0,0,0,sp);
+  mesh(C(0.07,0.07,0.01,20),std(0x111111,0.9),0,0.1,0.091,sp).rotation.x=Math.PI/2; mesh(C(0.04,0.04,0.01,20),std(0x111111,0.9),0,-0.1,0.091,sp).rotation.x=Math.PI/2; });
+
+// 國旗位置改為班級標語
+{ const cv=makeCanvas(1024,128); const x=cv.ctx; x.fillStyle='#8b1e1e'; x.fillRect(0,0,1024,128); x.fillStyle='#ffe9a8'; x.font=`900 64px ${FONT}`; x.textAlign='center'; x.textBaseline='middle'; x.fillText('探索元素 · 認識世界',512,66);
+  mesh(new THREE.PlaneGeometry(2.4,0.3), new THREE.MeshStandardMaterial({map:cv.tex,roughness:0.8}),5.25,3.62,-HZ+0.03,scene,false,false);
+  const cv2=makeCanvas(1024,128); const y=cv2.ctx; y.fillStyle='#1e4d8b'; y.fillRect(0,0,1024,128); y.fillStyle='#fff'; y.font=`900 64px ${FONT}`; y.textAlign='center'; y.textBaseline='middle'; y.fillText('專心 · 實驗 · 安全',512,66);
+  mesh(new THREE.PlaneGeometry(2.4,0.3), new THREE.MeshStandardMaterial({map:cv2.tex,roughness:0.8}),-5.25,3.62,-HZ+0.03,scene,false,false); }
+
+/* =========================================================
+   8. 後牆：時鐘、計分板、布告欄、書櫃、冷氣
+   ========================================================= */
+// 時鐘（真實時間）
+const clockG=group(1.2,3.25,HZ-0.04,scene,Math.PI);
+{ const cv=makeCanvas(512,512); const x=cv.ctx; x.fillStyle='#fdfdfb'; x.beginPath(); x.arc(256,256,250,0,Math.PI*2); x.fill();
+  x.strokeStyle='#222'; x.lineWidth=14; x.stroke(); x.fillStyle='#222'; x.font=`700 52px ${FONT}`; x.textAlign='center'; x.textBaseline='middle';
+  for(let i=1;i<=12;i++){ const a=i/12*Math.PI*2; x.fillText(i,256+Math.sin(a)*190,256-Math.cos(a)*190); }
+  for(let i=0;i<60;i++){ const a=i/60*Math.PI*2, r1=i%5?228:216; x.lineWidth=i%5?3:7; x.beginPath(); x.moveTo(256+Math.sin(a)*r1,256-Math.cos(a)*r1); x.lineTo(256+Math.sin(a)*238,256-Math.cos(a)*238); x.stroke(); }
+  x.font=`700 22px ${FONT}`; x.fillStyle='#888'; x.fillText('CHEM LAB',256,340);
+  mesh(C(0.36,0.36,0.06,48), std(0x333333,0.4,0.5),0,0,0,clockG).rotation.x=Math.PI/2;
+  const face=mesh(new THREE.CircleGeometry(0.33,48), new THREE.MeshStandardMaterial({map:cv.tex,roughness:0.6}),0,0,0.032,clockG,false,false); }
+const hand=(w,l,c,z)=>{ const p=group(0,0,z,clockG); mesh(B(w,l,0.01),std(c,0.5),0,l/2-0.03,0,p,false,false); return p; };
+const hHour=hand(0.025,0.18,0x111111,0.04), hMin=hand(0.018,0.27,0x111111,0.045), hSec=hand(0.008,0.29,0xd62828,0.05);
+mesh(C(0.02,0.02,0.02,12),std(0xd62828,0.4),0,0,0.055,clockG).rotation.x=Math.PI/2;
+
+const scoreboard = makeScreen(2.4,1.2,1000,500,scene,-1.6,2.35,HZ-0.06,Math.PI,0.05,0x111318);
+// 布告欄
+{ const g=group(4.6,2.0,HZ-0.04,scene,Math.PI); mesh(B(2.6,1.5,0.05),std(0x7a5532,0.7),0,0,0,g);
+  const cv=makeCanvas(1024,600); const x=cv.ctx; x.fillStyle='#c79a63'; x.fillRect(0,0,1024,600);
+  for(let i=0;i<3000;i++){ x.fillStyle=`rgba(90,55,20,${Math.random()*0.2})`; x.fillRect(Math.random()*1024,Math.random()*600,2,2); }
+  const notes=[['實驗室安全守則','1. 穿實驗衣、戴護目鏡\n2. 不可在實驗室飲食\n3. 加熱試管口勿對人\n4. 廢液分類回收',40,40,'#fffbe6',-0.04],
+    ['化學反應式','2H₂ + O₂ → 2H₂O\nNaOH + HCl → NaCl + H₂O\nCaCO₃ → CaO + CO₂',380,60,'#e6f7ff',0.03],
+    ['值日生','週一 小明 / 怡君\n週二 志豪 / 佳穎\n週三 冠宇 / 雅婷',720,40,'#ffe6ef',-0.02],
+    ['段考範圍','第 2 章 原子結構\n第 3 章 週期表\n第 4 章 化學鍵',420,330,'#eaffea',0.05],
+    ['門捷列夫 1869','依原子量排列元素\n並預測未發現的元素\n（例：鎵、鍺）',60,320,'#f3eaff',0.02]];
+  notes.forEach(([t,b,px,py,col,rot])=>{ x.save(); x.translate(px+140,py+120); x.rotate(rot); x.fillStyle='rgba(0,0,0,.25)'; x.fillRect(-136,-112,290,250); x.fillStyle=col; x.fillRect(-140,-120,290,250);
+    x.fillStyle='#d62828'; x.beginPath(); x.arc(5,-108,9,0,7); x.fill(); x.fillStyle='#222'; x.font=`900 30px ${FONT}`; x.textAlign='center'; x.fillText(t,5,-60);
+    x.font=`500 23px ${FONT}`; b.split('\n').forEach((l,i)=>x.fillText(l,5,-14+i*38)); x.restore(); });
+  mesh(new THREE.PlaneGeometry(2.5,1.4), new THREE.MeshStandardMaterial({map:cv.tex,roughness:0.9}),0,0,0.03,g,false,true); }
+// 書櫃
+{ const g=group(-5.6,0,HZ-0.35,scene,Math.PI); const wood=std(0x8a5a35,0.7);
+  mesh(B(2.2,2.0,0.5),std(0x6d4428,0.75),0,1.0,0.02,g);
+  for(let s=0;s<4;s++){ mesh(B(2.1,0.03,0.46),wood,0,0.12+s*0.48,-0.0,g);
+    let x=-1.0; while(x<0.95){ const w=0.04+Math.random()*0.06, h=0.26+Math.random()*0.14; const bk=mesh(B(w,h,0.3),std(new THREE.Color().setHSL(Math.random(),0.5,0.45),0.8),x+w/2,0.135+s*0.48+h/2,-0.04,g); if(Math.random()<.08) bk.rotation.z=0.25; x+=w+0.005; } }
+  // 分子模型展示（裝飾）
+  const mm=group(0.6,2.12,0,g); mesh(S(0.08),std(0xff3b3b,0.3),0,0.08,0,mm); [[-0.12,0.02],[0.12,0.02]].forEach(([a,b])=>{ mesh(S(0.05),std(0xffffff,0.3),a,b+0.04,0,mm); });
+}
+// 冷氣
+const ac=group(1.2,3.75,HZ-0.2,scene,Math.PI);
+mesh(B(1.5,0.36,0.3),std(0xf4f6f8,0.35),0,0,0,ac);
+const louver=group(0,-0.16,0.13,ac); mesh(B(1.3,0.02,0.1),std(0xdfe3e8,0.4),0,0,0.04,louver);
+const acScreen=makeScreen(0.2,0.08,128,52,ac,0.55,0.06,0.152,0,0.005,0x222222);
+clickable(ac, ()=>{ STATE.ac=!STATE.ac; updateLoops(); sfx(a=>a.blip.triggerAttackRelease(STATE.ac?'E6':'A5','32n')); toast(STATE.ac?'冷氣開啟 · 26°C':'冷氣關閉'); }, '冷氣：開／關');
+
+/* =========================================================
+   9. 左牆：窗戶 + 窗簾
+   ========================================================= */
+const skyTex=(()=>{ const cv=makeCanvas(512,512); const x=cv.ctx; const g=x.createLinearGradient(0,0,0,512); g.addColorStop(0,'#5b9be0'); g.addColorStop(0.7,'#bfe0ff'); g.addColorStop(0.72,'#7fb069'); g.addColorStop(1,'#5b8f4a'); x.fillStyle=g; x.fillRect(0,0,512,512);
+  for(let i=0;i<7;i++){ const cx=Math.random()*512, cy=40+Math.random()*200; x.fillStyle='rgba(255,255,255,.85)'; for(let j=0;j<6;j++){ x.beginPath(); x.arc(cx+j*22-60,cy+Math.sin(j)*8,22+Math.random()*14,0,7); x.fill(); } }
+  x.fillStyle='#3d6e3a'; for(let i=0;i<14;i++){ x.beginPath(); x.arc(i*40+Math.random()*20,370,30+Math.random()*25,0,7); x.fill(); }
+  x.fillStyle='#c94f3d'; x.fillRect(300,320,150,60); x.fillStyle='#e8e2d6'; for(let i=0;i<6;i++) x.fillRect(310+i*24,335,14,16);
+  return cv.tex; })();
+const curtains=[];
+[-4.2,0,4.2].forEach((wz,i)=>{
+  const g=group(-HX+0.02,0,wz,scene,Math.PI/2);
+  const sky=mesh(new THREE.PlaneGeometry(2.4,1.7), new THREE.MeshBasicMaterial({map:skyTex,toneMapped:false}),0,2.25,0.005,g,false,false);
+  const fm=std(0xe9edf2,0.4,0.3);
+  mesh(B(2.56,0.08,0.1),fm,0,3.14,0.04,g); mesh(B(2.56,0.08,0.1),fm,0,1.36,0.04,g);
+  mesh(B(0.08,1.86,0.1),fm,-1.24,2.25,0.04,g); mesh(B(0.08,1.86,0.1),fm,1.24,2.25,0.04,g); mesh(B(0.05,1.7,0.06),fm,0,2.25,0.03,g); mesh(B(2.4,0.04,0.05),fm,0,2.6,0.03,g);
+  mesh(B(2.7,0.05,0.25),std(0xdfe2e6,0.5),0,1.31,0.12,g); // 窗台
+  const glass=mesh(new THREE.PlaneGeometry(2.4,1.7), new THREE.MeshStandardMaterial({color:0xcfe8ff,transparent:true,opacity:0.12,roughness:0.05,metalness:0.1}),0,2.25,0.03,g,false,false);
+  // 窗簾桿
+  mesh(C(0.015,0.015,3.0,8),std(0xaaaaaa,0.3,0.8),0,3.35,0.18,g).rotation.z=Math.PI/2;
+  const cm=new THREE.MeshStandardMaterial({color:0x6f9fd8,roughness:0.95,side:THREE.DoubleSide});
+  const cGeo=new THREE.PlaneGeometry(1.4,2.15,24,1); const pos=cGeo.attributes.position; for(let k=0;k<pos.count;k++){ pos.setZ(k,Math.sin(pos.getX(k)*28)*0.03); } cGeo.computeVertexNormals();
+  const L=group(-1.45,2.25,0.18,g), R=group(1.45,2.25,0.18,g);
+  const cl=mesh(cGeo,cm,0.7,0,0,L,true,false), cr=mesh(cGeo,cm,-0.7,0,0,R,true,false);
+  const obj={L,R,open:1,target:1,g}; curtains.push(obj);
+  const toggle=()=>{ obj.target=obj.target>0.5?0:1; STATE.curtains[i]=obj.target; sfx(a=>a.door.triggerAttackRelease(obj.target?'C3':'G2','16n')); toast(obj.target?'拉開窗簾':'拉上窗簾'); };
+  clickable(sky,toggle,'窗戶：拉窗簾'); clickable(L,toggle,'窗簾'); clickable(R,toggle,'窗簾');
+});
+// 窗下暖氣/置物櫃
+{ const g=group(-HX+0.3,0,0,scene,Math.PI/2); mesh(B(12,0.85,0.5),std(0xd9d2c3,0.7),0,0.425,0,g);
+  for(let i=0;i<12;i++){ mesh(B(0.92,0.7,0.02),std(i%2?0x7aa6c2:0x86b5a0,0.6),-5.5+i,0.45,0.26,g); mesh(B(0.12,0.03,0.03),std(0x888888,0.3,0.8),-5.5+i,0.68,0.28,g); }
+  // 盆栽
+  [[-5.2],[5.2]].forEach(([x])=>{ const p=group(x,0.85,0,g); mesh(C(0.14,0.1,0.22,16),std(0xc8643b,0.8),0,0.11,0,p); for(let k=0;k<7;k++){ const lf=mesh(S(0.09,8,6),std(0x3f8f3a,0.8),Math.cos(k)*0.08,0.3+Math.random()*0.12,Math.sin(k)*0.08,p); lf.scale.set(1,1.6,0.6); lf.rotation.z=Math.cos(k)*0.5; } });
+}
+
+/* =========================================================
+   10. 右牆：門、環境監測面板、電燈開關、滅火器
+   ========================================================= */
+const doorG=group(HX-0.02,0,5.0,scene,-Math.PI/2);
+{ // 門外走廊
+  const cv=makeCanvas(256,512); const x=cv.ctx; const g=x.createLinearGradient(0,0,0,512); g.addColorStop(0,'#d8d4cb'); g.addColorStop(0.6,'#bfb9ad'); g.addColorStop(0.61,'#8f8a80'); g.addColorStop(1,'#77736b'); x.fillStyle=g; x.fillRect(0,0,256,512);
+  x.fillStyle='#e8f4ff'; x.fillRect(60,60,136,170); x.fillStyle='rgba(0,0,0,.15)'; x.fillRect(126,60,4,170);
+  mesh(new THREE.PlaneGeometry(1.06,2.16), new THREE.MeshBasicMaterial({map:cv.tex}),0,1.08,0.003,doorG,false,false);
+  const fm=std(0x5c6670,0.5,0.4); mesh(B(0.08,2.25,0.12),fm,-0.57,1.12,0.04,doorG); mesh(B(0.08,2.25,0.12),fm,0.57,1.12,0.04,doorG); mesh(B(1.22,0.08,0.12),fm,0,2.22,0.04,doorG);
+  // 門牌
+  const sc=makeCanvas(512,160); const y=sc.ctx; y.fillStyle='#1e4d8b'; y.fillRect(0,0,512,160); y.fillStyle='#fff'; y.font=`900 68px ${FONT}`; y.textAlign='center'; y.textBaseline='middle'; y.fillText('化學教室',256,82);
+  mesh(new THREE.PlaneGeometry(0.6,0.19), new THREE.MeshBasicMaterial({map:sc.tex,toneMapped:false}),0,2.45,0.01,doorG,false,false);
+}
+const doorPivot=group(0.52,0,0.03,doorG);
+{ const dm=std(0xa0703f,0.55); const d=mesh(B(1.04,2.12,0.05),dm,-0.52,1.06,0,doorPivot);
+  mesh(new THREE.PlaneGeometry(0.3,0.5), new THREE.MeshStandardMaterial({color:0xbfe2ff,roughness:0.1,metalness:0.2,transparent:true,opacity:0.6}),-0.52,1.55,0.027,doorPivot,false,false);
+  const hm=std(0xd8d8d8,0.25,0.9); mesh(C(0.02,0.02,0.14,12),hm,-0.92,1.0,0.07,doorPivot).rotation.z=Math.PI/2; mesh(C(0.025,0.025,0.06,12),hm,-0.86,1.0,0.04,doorPivot).rotation.x=Math.PI/2;
+  clickable(doorPivot, ()=>{ STATE.door=!STATE.door; sfx((a,t)=>{ a.door.triggerAttackRelease(STATE.door?'A2':'E2','8n'); a.click.triggerAttackRelease('C2','32n',t+(STATE.door?0:0.45)); }); toast(STATE.door?'門打開了':'門關上了'); }, '門：開／關'); }
+
+const envPanel = makeScreen(0.62,0.42,420,285,scene,HX-0.05,1.75,3.75,-Math.PI/2,0.03,0x2b2f36);
+// 電燈開關
+const switchG=group(HX-0.03,1.35,3.75,scene,-Math.PI/2);
+mesh(B(0.14,0.2,0.02),std(0xf1f1f1,0.4),0,0,0,switchG);
+const rocker=mesh(B(0.07,0.11,0.02),std(0xffffff,0.3),0,0,0.015,switchG);
+clickable(switchG, ()=>{ STATE.lights=!STATE.lights; applyLights(); sfx(a=>a.click.triggerAttackRelease('G3','32n')); toast(STATE.lights?'開燈':'關燈（螢幕仍會發光）'); }, '電燈開關');
+// 滅火器
+{ const g=group(HX-0.25,0,3.0); mesh(C(0.1,0.1,0.5,18),std(0xd62828,0.35,0.2),0,0.32,0,g); mesh(C(0.04,0.05,0.08,12),std(0x222222,0.5),0,0.6,0,g); mesh(B(0.12,0.03,0.04),std(0x111111,0.5),0.05,0.66,0,g);
+  mesh(B(0.3,0.06,0.3),std(0x666666,0.6),0,0.03,0,g); }
+// 垃圾桶
+{ const g=group(HX-0.4,0,6.2); mesh(C(0.2,0.16,0.5,20,true),std(0x3b7dd8,0.6),0,0.25,0,g); mesh(C(0.16,0.16,0.01,20),std(0x2a5aa0,0.6),0,0.01,0,g);
+  const g2=group(HX-0.85,0,6.2); mesh(C(0.2,0.16,0.5,20,true),std(0x40a050,0.6),0,0.25,0,g2); }
+
+/* =========================================================
+   11. 天花板：吊扇、投影機
+   ========================================================= */
+const fans=[];
+[[-3.2,0.3],[3.2,0.3]].forEach(([x,z])=>{
+  const g=group(x,ROOM.h,z); mesh(C(0.02,0.02,0.55,8),std(0x888888,0.3,0.8),0,-0.28,0,g);
+  const rot=group(0,-0.6,0,g); mesh(C(0.13,0.15,0.16,20),std(0xe8e8e8,0.35,0.5),0,0,0,rot);
+  for(let i=0;i<3;i++){ const b=group(0,0,0,rot); b.rotation.y=i*Math.PI*2/3; const bl=mesh(B(0.85,0.015,0.16),std(0xf2f2f2,0.4,0.2),0.52,-0.02,0,b); bl.rotation.x=0.12; }
+  const obj={rot,speed:0}; fans.push(obj);
+  clickable(g, ()=>{ STATE.fans=!STATE.fans; updateLoops(); sfx(a=>a.click.triggerAttackRelease('D3','32n')); toast(STATE.fans?'吊扇開啟':'吊扇關閉'); }, '吊扇：開／關');
+});
+const projector=group(0,ROOM.h-0.35,-0.8);
+mesh(C(0.02,0.02,0.3,8),std(0x777777,0.3,0.8),0,0.2,0,projector); mesh(B(0.4,0.13,0.32),std(0xf0f0f0,0.4),0,0,0,projector);
+mesh(C(0.05,0.05,0.04,20),std(0x111111,0.2,0.5),0,0,-0.17,projector).rotation.x=Math.PI/2;
+const projLed=new THREE.MeshBasicMaterial({color:0x22ff66}); mesh(S(0.012),projLed,0.15,0.0,-0.165,projector,false,false);
+
+/* =========================================================
+   12. 講桌、原子模型展示台
+   ========================================================= */
+const tdesk=group(-1.7,PLAT,-5.1);
+{ const wood=std(0x7b4e2c,0.55); mesh(B(1.6,0.06,0.75),std(0x9a6a40,0.45),0,0.92,0,tdesk); mesh(B(1.55,0.86,0.06),wood,0,0.45,-0.32,tdesk);
+  mesh(B(0.06,0.86,0.7),wood,-0.76,0.45,0,tdesk); mesh(B(0.06,0.86,0.7),wood,0.76,0.45,0,tdesk);
+  // 書本與馬克杯
+  [[0.45,0x2f6fd6],[0.47,0xd64545],[0.46,0x2fa060]].forEach(([x,c],i)=>mesh(B(0.26,0.04,0.34),std(c,0.7),x,0.97+i*0.04,0.05+i*0.01,tdesk).rotation.y=i*0.12);
+  const mug=group(0.68,0.95,-0.2,tdesk); mesh(C(0.045,0.04,0.11,16),std(0xffffff,0.3),0,0.055,0,mug); const hdl=mesh(new THREE.TorusGeometry(0.03,0.008,8,16),std(0xffffff,0.3),0.05,0.06,0,mug);
+}
+// 筆電
+const laptop=group(-0.15,0.95,0.0,tdesk);
+mesh(B(0.42,0.02,0.3),std(0x9aa3ad,0.3,0.7),0,0.01,0,laptop);
+mesh(B(0.36,0.003,0.12),std(0x2a2d33,0.6),0,0.022,0.04,laptop);
+const lid=group(0,0.02,-0.15,laptop); lid.rotation.x=-0.25;
+mesh(B(0.42,0.3,0.015),std(0x9aa3ad,0.3,0.7),0,0.15,-0.008,lid);
+const laptopScr=makeCanvas(512,360);
+mesh(new THREE.PlaneGeometry(0.38,0.26), new THREE.MeshBasicMaterial({map:laptopScr.tex,toneMapped:false}),0,0.15,0.0,lid,false,false);
+// 可拖曳的水分子模型
+const water=group(-0.55,0.95,0.1,tdesk);
+{ mesh(C(0.08,0.09,0.02,20),std(0x333333,0.5),0,0.01,0,water);
+  const w=group(0,0.16,0,water); mesh(S(0.07),std(0xff3030,0.3),0,0,0,w);
+  const a=1.82; [[-1],[1]].forEach(([s])=>{ const h=group(0,0,0,w); h.rotation.z=s*a/2; mesh(C(0.012,0.012,0.12,8),std(0xdddddd,0.4),0,-0.08,0,h); mesh(S(0.045),std(0xffffff,0.35),0,-0.15,0,h); });
+  mesh(C(0.008,0.008,0.15,8),std(0x999999,0.4),0,0.085,0,water);
+  water.userData.spin=w;
+  draggable(water, 0.95+PLAT, [-2.4,-1.0,-5.4,-4.85], '水分子模型（可拖曳）');
+  clickable(water, ()=>{ water.userData.boost=3; sfx(a=>a.blip.triggerAttackRelease('A5','32n')); toast('H₂O：鍵角約 104.5°'); });
+}
+
+// 原子模型展示台（Bohr model）
+const pedestal=group(2.7,PLAT,-5.2);
+mesh(C(0.32,0.38,0.9,32),std(0x2a3346,0.4,0.4),0,0.45,0,pedestal);
+mesh(C(0.4,0.4,0.04,32),std(0xb8c2d0,0.25,0.9),0,0.92,0,pedestal);
+const ringGlow=noPick(mesh(new THREE.TorusGeometry(0.36,0.012,8,48), new THREE.MeshBasicMaterial({color:0x66d9ff,toneMapped:false}),0,0.945,0,pedestal,false,false)); ringGlow.rotation.x=Math.PI/2;
+const atom=group(0,1.65,0,pedestal);
+const atomLight=new THREE.PointLight(0x66ccff,1.5,3,2); atomLight.position.set(0,1.65,0); pedestal.add(atomLight);
+const atomParts={shells:[]};
+const pMat=std(0xff4d4d,0.35,0.1,{emissive:0x551111}), nMat=std(0xb8c4d6,0.35,0.2), eMat=new THREE.MeshBasicMaterial({color:0x7df9ff,toneMapped:false});
+const orbitMat=new THREE.MeshBasicMaterial({color:0x66b3ff,transparent:true,opacity:0.45,toneMapped:false});
+function buildAtom(el){
+  while(atom.children.length) { const c=atom.children.pop(); c.traverse(o=>{ if(o.geometry) o.geometry.dispose(); }); }
+  atomParts.shells=[];
+  const nuc=group(0,0,0,atom); const np=Math.min(el.z,24), nn=Math.min(Math.round(el.mass)-el.z,26);
+  const count=np+nn, rN=0.035+0.014*Math.cbrt(count); const sg=S(0.028,12,8);
+  for(let i=0;i<count;i++){ const u=Math.random(),v=Math.random(),w=Math.cbrt(Math.random()); const th=2*Math.PI*u, ph=Math.acos(2*v-1);
+    mesh(sg,i<np?pMat:nMat,rN*w*Math.sin(ph)*Math.cos(th),rN*w*Math.sin(ph)*Math.sin(th),rN*w*Math.cos(ph),nuc,false,false); }
+  const n=el.shells.length; const maxR=0.55, step=n>1?(maxR-0.14)/(n-1):0;
+  const es=S(0.018,10,8);
+  el.shells.forEach((cnt,i)=>{
+    const r=0.14+i*step; const tilt=group(0,0,0,atom); tilt.rotation.set(Math.PI/2+(i%2?0.35:-0.25)*(i?1:0.4), (i*0.9)%Math.PI, 0);
+    const ring=mesh(new THREE.TorusGeometry(r,0.0035,6,96),orbitMat,0,0,0,tilt,false,false);
+    const spin=group(0,0,0,tilt); const show=Math.min(cnt,32);
+    for(let k=0;k<show;k++){ const a=k/show*Math.PI*2; mesh(es,eMat,Math.cos(a)*r,Math.sin(a)*r,0,spin,false,false); }
+    atomParts.shells.push({spin,speed:1.6/(i+1)});
+  });
+  atomLight.color.set(CATS[el.cat].c);
+  ringGlow.material.color.set(CATS[el.cat].c);
+}
+clickable(pedestal, ()=>{ atom.userData.boost=4; sfx(a=>a.bell.triggerAttackRelease('E5','16n')); toast(STATE.selected?`${STATE.selected.zh} 的波耳原子模型：電子層 ${STATE.selected.shells.join(' · ')}`:'原子模型展示台：先選一個元素吧'); }, '波耳原子模型');
+
+/* =========================================================
+   13. 學生課桌椅（含平板）
+   ========================================================= */
+const tabletCv=makeCanvas(256,176);
+const DESK_X=[-4.3,-1.45,1.45,4.3], DESK_Z=[-2.3,0.1,2.5];
+const seats=[];
+const deskTop=std(0xd9b98c,0.5), metal=std(0x4a5260,0.45,0.6), seatM=std(0x3b6fb6,0.6);
+function makeChair(parent){ const ch=new THREE.Group(); parent.add(ch);
+  mesh(B(0.42,0.04,0.4),seatM,0,0.45,0,ch); mesh(B(0.42,0.38,0.03),seatM,0,0.72,0.2,ch).rotation.x=-0.08;
+  [[-0.18,-0.17],[0.18,-0.17],[-0.18,0.17],[0.18,0.17]].forEach(([x,z])=>mesh(C(0.012,0.012,0.45,8),metal,x,0.225,z,ch));
+  mesh(C(0.01,0.01,0.3,6),metal,-0.19,0.6,0.19,ch); mesh(C(0.01,0.01,0.3,6),metal,0.19,0.6,0.19,ch);
+  return ch; }
+DESK_Z.forEach((z,ri)=>DESK_X.forEach((x,ci)=>{
+  const d=group(x,0,z); mesh(B(1.05,0.04,0.58),deskTop,0,0.74,0,d); mesh(B(1.0,0.2,0.52),std(0x9aa5b4,0.6,0.3),0,0.6,0,d);
+  [[-0.48,-0.25],[0.48,-0.25],[-0.48,0.25],[0.48,0.25]].forEach(([a,b])=>mesh(C(0.016,0.016,0.72,8),metal,a,0.36,b,d));
+  // 課本 + 平板
+  const nb=mesh(B(0.26,0.015,0.34),std(new THREE.Color().setHSL(Math.random(),0.5,0.55),0.8),-0.25,0.768,0.02,d); nb.rotation.y=(Math.random()-.5)*0.4;
+  const tb=group(0.22,0.765,0.02,d); tb.rotation.x=-Math.PI/2+0.0; tb.rotation.z=(Math.random()-.5)*0.2;
+  mesh(B(0.24,0.17,0.01),std(0x1a1a1a,0.3,0.4),0,0,0,tb); mesh(new THREE.PlaneGeometry(0.22,0.15), new THREE.MeshBasicMaterial({map:tabletCv.tex,toneMapped:false}),0,0,0.006,tb,false,false);
+  const chair=makeChair(scene); chair.position.set(x,0,z+0.62);
+  seats.push({x,z,chair,ri,ci});
+}));
+
+/* =========================================================
+   14. 實驗桌（本生燈、燒杯、燒瓶、天平、pH 計、示波器）
+   ========================================================= */
+const BENCH={x:6.6,z0:-3.6,z1:2.6,top:0.92};
+const bench=group(BENCH.x,0,(BENCH.z0+BENCH.z1)/2);
+{ const L=BENCH.z1-BENCH.z0; mesh(B(1.3,0.05,L),std(0x22262d,0.35,0.1),0,BENCH.top-0.025,0,bench);
+  mesh(B(1.2,BENCH.top-0.05,L-0.1),std(0xe9e4da,0.7),0,(BENCH.top-0.05)/2,0,bench);
+  for(let i=0;i<5;i++){ mesh(B(0.02,0.7,L/5-0.06),std(0xd2ccc0,0.6),-0.61,0.45,-L/2+L/10+i*L/5,bench); mesh(B(0.02,0.04,0.2),std(0x888888,0.3,0.8),-0.62,0.7,-L/2+L/10+i*L/5,bench); }
+  // 背板層架
+  mesh(B(0.05,0.9,L),std(0xd9d2c3,0.7),0.6,BENCH.top+0.45,0,bench); mesh(B(0.3,0.03,L),std(0xd9d2c3,0.7),0.45,BENCH.top+0.6,0,bench);
+  // 層架上的試劑瓶
+  for(let i=0;i<14;i++){ const c=new THREE.Color().setHSL(Math.random(),0.6,0.45); const bt=group(0.45,BENCH.top+0.615,-L/2+0.3+i*0.42,bench);
+    mesh(C(0.05,0.05,0.16,14),new THREE.MeshStandardMaterial({color:c,roughness:0.2,transparent:true,opacity:0.8}),0,0.08,0,bt); mesh(C(0.025,0.025,0.04,10),std(0x222222,0.5),0,0.18,0,bt); }
+  // 水槽 + 水龍頭
+  mesh(B(0.5,0.02,0.6),std(0x9aa3ad,0.25,0.9),-0.05,BENCH.top+0.002,2.3,bench);
+  const tap=group(0.35,BENCH.top,2.3,bench); mesh(C(0.02,0.02,0.35,10),std(0xcccccc,0.2,0.95),0,0.17,0,tap); const sp=mesh(C(0.015,0.015,0.2,10),std(0xcccccc,0.2,0.95),-0.1,0.34,0,tap); sp.rotation.z=Math.PI/2;
+}
+// 本生燈
+const burner=group(BENCH.x-0.1,BENCH.top,-2.5);
+{ const m=std(0x8d939c,0.3,0.85); mesh(C(0.09,0.1,0.03,24),m,0,0.015,0,burner); mesh(C(0.018,0.022,0.22,16),m,0,0.14,0,burner); mesh(C(0.026,0.026,0.04,16),std(0x444a52,0.4,0.8),0,0.07,0,burner);
+  const hose=mesh(new THREE.TorusGeometry(0.15,0.012,8,24,Math.PI*0.8),std(0xd65a2b,0.6),0.12,0.02,0,burner); hose.rotation.x=Math.PI/2; }
+const flameG=noPick(group(0,0.25,0,burner));
+const flameOuter=mesh(new THREE.ConeGeometry(0.035,0.2,16,1,true), new THREE.MeshBasicMaterial({color:0x4f8cff,transparent:true,opacity:0.78,blending:THREE.NormalBlending,depthWrite:false,toneMapped:false,side:THREE.DoubleSide}),0,0.1,0,flameG,false,false);
+const flameInner=mesh(new THREE.ConeGeometry(0.018,0.09,16,1,true), new THREE.MeshBasicMaterial({color:0x9fc4ff,transparent:true,opacity:0.85,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}),0,0.045,0,flameG,false,false);
+const flameLight=new THREE.PointLight(0x4f8cff,0,2.5,2); flameLight.position.set(0,0.12,0); flameG.add(flameLight);
+flameG.visible=false;
+clickable(burner, ()=>toggleFlame(), '本生燈：點火／熄火（焰色試驗）');
+// 三腳架 + 陶瓷纖維網（裝飾）
+{ const tp=group(BENCH.x-0.1,BENCH.top,-2.0); const m=std(0x333333,0.5,0.7); for(let i=0;i<3;i++){ const a=i*Math.PI*2/3; const l=mesh(C(0.006,0.006,0.3,6),m,Math.cos(a)*0.08,0.15,Math.sin(a)*0.08,tp); l.rotation.set(Math.sin(a)*0.15,0,-Math.cos(a)*0.15); }
+  mesh(new THREE.TorusGeometry(0.1,0.006,6,24),m,0,0.3,0,tp).rotation.x=Math.PI/2; mesh(B(0.2,0.004,0.2),std(0xbbbbbb,0.9),0,0.305,0,tp); }
+
+// 燒杯（可拖曳、可點擊改變溶液）
+const glassMat=new THREE.MeshStandardMaterial({color:0xeaf6ff,roughness:0.05,metalness:0.0,transparent:true,opacity:0.28,side:THREE.DoubleSide,depthWrite:false});
+const BEAKER_STATES=[{pH:7.0,col:'#8fd3ff',name:'純水（中性）'},{pH:1.8,col:'#ff4d4d',name:'鹽酸 + 石蕊（酸性）'},{pH:12.4,col:'#6f5cff',name:'氫氧化鈉 + 石蕊（鹼性）'},{pH:9.2,col:'#ff5ad1',name:'弱鹼 + 酚酞（粉紅）'},{pH:4.5,col:'#ffd23f',name:'醋酸 + 甲基橙（黃→橙）'}];
+const bubbles=[];
+function makeBeaker(x,z,r,h,liquidCol,label){
+  const g=group(x,BENCH.top,z);
+  mesh(C(r,r*0.96,h,28,true),glassMat,0,h/2,0,g,false,false); mesh(C(r*0.96,r*0.96,0.004,28),glassMat,0,0.002,0,g,false,false);
+  const lipM=new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:0.5,roughness:0.05}); mesh(new THREE.TorusGeometry(r,0.004,6,28),lipM,0,h,0,g,false,false).rotation.x=Math.PI/2;
+  const liq=mesh(C(r*0.93,r*0.9,h*0.55,28),new THREE.MeshStandardMaterial({color:liquidCol,roughness:0.1,transparent:true,opacity:0.75,emissive:liquidCol,emissiveIntensity:0.15}),0,h*0.28,0,g,false,false);
+  // 刻度
+  for(let k=1;k<5;k++) mesh(B(0.002,0.002,r*0.5),new THREE.MeshBasicMaterial({color:0xffffff}),r+0.001,k*h/5,0,g,false,false);
+  g.userData.liq=liq; g.userData.r=r; g.userData.h=h;
+  for(let i=0;i<14;i++){ const b=noPick(mesh(S(0.006+Math.random()*0.006,6,4),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.7}),0,0,0,g,false,false)); b.visible=false; bubbles.push({m:b,g,r:r*0.8,h:h*0.55,y:Math.random()*h*0.55,a:Math.random()*6,rr:Math.random(),speed:0.08+Math.random()*0.12}); }
+  draggable(g, BENCH.top, [BENCH.x-0.45,BENCH.x+0.3,BENCH.z0+0.2,BENCH.z1-0.7], label);
+  return g;
+}
+const beakerA=makeBeaker(BENCH.x-0.15,-1.4,0.075,0.18,BEAKER_STATES[0].col,'燒杯（點擊換溶液／可拖曳）');
+const beakerB=makeBeaker(BENCH.x+0.1,-1.0,0.06,0.14,'#9dffb0','小燒杯（可拖曳）');
+clickable(beakerA, ()=>{ STATE.beaker=(STATE.beaker+1)%BEAKER_STATES.length; const s=BEAKER_STATES[STATE.beaker]; beakerA.userData.liq.material.color.set(s.col); beakerA.userData.liq.material.emissive.set(s.col); beakerA.userData.fizz=2.2;
+  sfx((a,t)=>{ for(let i=0;i<6;i++) a.blip.triggerAttackRelease(700+Math.random()*900,'64n',t+i*0.06); }); toast(`燒杯：${s.name}，pH ≈ ${s.pH}`); });
+clickable(beakerB, ()=>{ beakerB.userData.fizz=2; sfx((a,t)=>{ for(let i=0;i<4;i++) a.blip.triggerAttackRelease(900+Math.random()*700,'64n',t+i*0.07); }); });
+// 錐形瓶（攪拌器）
+const flask=group(BENCH.x-0.15,BENCH.top,-0.35);
+{ const stir=group(0,0,0,flask); mesh(B(0.2,0.05,0.2),std(0xf2f2f2,0.4),0,0.025,0,stir); mesh(C(0.015,0.015,0.01,10),std(0xff3333,0.5),0.06,0.055,0.09,stir).rotation.x=Math.PI/2;
+  const prof=[]; prof.push(new THREE.Vector2(0.001,0)); prof.push(new THREE.Vector2(0.075,0)); prof.push(new THREE.Vector2(0.078,0.01)); prof.push(new THREE.Vector2(0.03,0.15)); prof.push(new THREE.Vector2(0.022,0.17)); prof.push(new THREE.Vector2(0.022,0.23)); prof.push(new THREE.Vector2(0.026,0.235));
+  mesh(new THREE.LatheGeometry(prof,28),glassMat,0,0.05,0,flask,false,false);
+  const lp=[new THREE.Vector2(0.001,0),new THREE.Vector2(0.07,0),new THREE.Vector2(0.073,0.008),new THREE.Vector2(0.045,0.09),new THREE.Vector2(0.001,0.09)];
+  const liq=mesh(new THREE.LatheGeometry(lp,28),new THREE.MeshStandardMaterial({color:0xffa94d,roughness:0.15,transparent:true,opacity:0.8,emissive:0xff8a2a,emissiveIntensity:0.2}),0,0.053,0,flask,false,false);
+  flask.userData.liq=liq;
+  const stirBar=mesh(C(0.006,0.006,0.05,8),std(0xffffff,0.3),0,0.058,0,flask,false,false); stirBar.rotation.z=Math.PI/2; flask.userData.bar=stirBar;
+  for(let i=0;i<16;i++){ const b=noPick(mesh(S(0.005+Math.random()*0.004,6,4),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.7}),0,0,0,flask,false,false)); b.visible=false; bubbles.push({m:b,g:flask,r:0.05,h:0.09,y0:0.055,flask:true,y:Math.random()*0.09,a:Math.random()*6,rr:Math.random(),speed:0.06+Math.random()*0.1}); }
+}
+clickable(flask, ()=>{ STATE.stir=!STATE.stir; toast(STATE.stir?'磁石攪拌器啟動：產生氣泡':'攪拌器停止'); sfx(a=>a.blip.triggerAttackRelease(STATE.stir?'C6':'G5','32n')); }, '錐形瓶＋攪拌器（點擊／可拖曳）');
+draggable(flask, BENCH.top, [BENCH.x-0.45,BENCH.x+0.3,BENCH.z0+0.2,BENCH.z1-0.7]);
+// 試管架
+{ const tr=group(BENCH.x+0.15,BENCH.top,0.25); const wm=std(0xc49a6c,0.7); mesh(B(0.1,0.02,0.4),wm,0,0.02,0,tr); mesh(B(0.1,0.02,0.4),wm,0,0.12,0,tr); mesh(B(0.1,0.13,0.02),wm,0,0.07,-0.2,tr); mesh(B(0.1,0.13,0.02),wm,0,0.07,0.2,tr);
+  ['#ff6b6b','#ffd43b','#51cf66','#4dabf7','#cc5de8','#ff922b'].forEach((c,i)=>{ const t=group(0,0.03,-0.15+i*0.06,tr); mesh(C(0.012,0.012,0.18,12,true),glassMat,0,0.09,0,t,false,false);
+    mesh(C(0.011,0.011,0.07,12),new THREE.MeshStandardMaterial({color:c,transparent:true,opacity:0.85,emissive:c,emissiveIntensity:0.2}),0,0.04,0,t,false,false);
+    clickable(t, ()=>{ t.userData.wiggle=1; sfx(a=>a.bell.triggerAttackRelease(['C6','D6','E6','G6','A6','C7'][i],'32n')); }, '試管（點擊）'); }); }
+// 電子天平
+const balance=group(BENCH.x-0.1,BENCH.top,0.95);
+mesh(B(0.3,0.07,0.34),std(0xeef0f2,0.35),0,0.035,0,balance); mesh(C(0.11,0.11,0.01,32),std(0xcfd4da,0.2,0.9),0,0.075,0.02,balance);
+const balScr=makeScreen(0.16,0.045,256,72,balance,0,0.05,-0.172,Math.PI,0.008,0x30343a); balScr.group.rotation.x=0; balScr.group.rotation.y=0; balScr.group.position.set(0,0.04,0.171);
+const sample=mesh(B(0.05,0.03,0.05),std(0xcccccc,0.4,0.6),0,0.095,0.02,balance);
+clickable(balance, ()=>{ sample.userData.drop=0.12; sfx(a=>a.click.triggerAttackRelease('A3','32n')); toast(STATE.selected?`1 莫耳 ${STATE.selected.zh} ≈ ${STATE.selected.mass} 公克`:'電子天平：選擇元素後顯示 1 mol 質量'); }, '電子天平');
+// pH 計
+const phMeter=group(BENCH.x+0.18,BENCH.top,-1.85);
+mesh(B(0.2,0.1,0.14),std(0x2f3a4a,0.4),0,0.05,0,phMeter);
+const phScr=makeScreen(0.13,0.06,220,100,phMeter,0,0.075,0.071,0,0.005,0x111111); phScr.group.rotation.x=-0.5;
+mesh(C(0.006,0.006,0.25,8),std(0x222222,0.5),-0.12,0.13,0.05,phMeter).rotation.z=0.5;
+// 示波器（顯示 Tone.js 即時波形）
+const scope=group(BENCH.x+0.05,BENCH.top,1.75);
+mesh(B(0.42,0.28,0.32),std(0x5b6370,0.45,0.3),0,0.14,0,scope);
+const scopeScr=makeScreen(0.24,0.17,384,272,scope,-0.06,0.15,-0.161,Math.PI,0.01,0x111111); scopeScr.group.rotation.y=-Math.PI/2; scopeScr.group.position.set(-0.211,0.15,-0.04);
+for(let i=0;i<4;i++){ const k=mesh(C(0.015,0.015,0.02,14),std(0x222222,0.5),-0.215,0.22-i*0.045,0.11,scope); k.rotation.z=Math.PI/2; }
+clickable(scope, ()=>{ STATE.scopeMode=((STATE.scopeMode||0)+1)%3; toast(['示波器：Tone.js 即時波形','示波器：元素頻率正弦波','示波器：頻譜長條'][STATE.scopeMode]); sfx(a=>a.blip.triggerAttackRelease('B5','32n')); }, '示波器（點擊切換模式）');
+// 牆上實驗室監測儀表
+const labPanel = makeScreen(1.2,0.66,700,385,scene,HX-0.06,2.3,-0.5,-Math.PI/2,0.04,0x1f242c);
+// 護目鏡掛勾
+{ const g=group(HX-0.05,1.85,-2.6,scene,-Math.PI/2); for(let i=0;i<3;i++){ const gg=group(-0.3+i*0.3,0,0.06,g); mesh(new THREE.TorusGeometry(0.06,0.01,6,20,Math.PI),std(0x222222,0.5),0,0,0,gg); mesh(B(0.2,0.07,0.06),new THREE.MeshStandardMaterial({color:0x9fd6ff,transparent:true,opacity:0.6,roughness:0.1}),0,-0.06,0,gg); } }
+
+/* =========================================================
+   15. 人物
+   ========================================================= */
+const people=[];
+function makePerson(o){
+  const g=new THREE.Group();
+  const skin=std(o.skin,0.6), shirt=std(o.shirt,0.8), pants=std(o.pants,0.85), hairM=std(o.hair,0.9), shoe=std(0x1f1f22,0.5);
+  const P={g,o};
+  const leg=(x)=>{ const hip=group(x,0.86,0,g); mesh(B(0.14,0.44,0.15),pants,0,-0.22,0,hip); const knee=group(0,-0.44,0,hip); mesh(B(0.12,0.38,0.13),pants,0,-0.19,0,knee); mesh(B(0.12,0.06,0.24),shoe,0,-0.41,0.04,knee); return [hip,knee]; };
+  [P.hipL,P.kneeL]=leg(-0.09); [P.hipR,P.kneeR]=leg(0.09);
+  P.torso=group(0,0.86,0,g);
+  const t=mesh(new THREE.CapsuleGeometry(0.17,0.3,4,12),shirt,0,0.28,0,P.torso); t.scale.set(1.15,1,0.68);
+  if(o.coat){ const c=mesh(new THREE.CapsuleGeometry(0.175,0.42,4,12),std(0xf8f8f8,0.7),0,0.22,0,P.torso); c.scale.set(1.2,1,0.72); }
+  if(o.skirt){ mesh(C(0.16,0.24,0.28,16),pants,0,-0.04,0,P.torso); }
+  mesh(C(0.05,0.055,0.1,10),skin,0,0.6,0,P.torso);
+  P.head=group(0,0.76,0,P.torso);
+  mesh(S(0.13,24,18),skin,0,0,0,P.head);
+  const cap=mesh(new THREE.SphereGeometry(0.142,24,14,0,Math.PI*2,0,Math.PI*0.55),hairM,0,0.012,-0.005,P.head); cap.rotation.x=-0.35;
+  if(o.long){ mesh(B(0.26,0.3,0.08),hairM,0,-0.1,-0.09,P.head); }
+  if(o.pony){ const pt=mesh(S(0.06,10,8),hairM,0,0.02,-0.16,P.head); pt.scale.set(0.8,1.4,0.8); }
+  const eye=std(0x111111,0.3); mesh(S(0.016,8,6),eye,-0.045,0.01,0.122,P.head); mesh(S(0.016,8,6),eye,0.045,0.01,0.122,P.head);
+  mesh(B(0.05,0.008,0.01),std(0xb5524a,0.6),0,-0.06,0.123,P.head);
+  mesh(S(0.018,8,6),skin,0,-0.02,0.13,P.head);
+  if(o.glasses){ const gm=std(0x222222,0.3,0.6); [-0.045,0.045].forEach(x=>{ const r=mesh(new THREE.TorusGeometry(0.03,0.004,6,16),gm,x,0.01,0.135,P.head); }); mesh(B(0.03,0.004,0.004),gm,0,0.01,0.137,P.head); }
+  const arm=(x)=>{ const sh=group(x,0.5,0,P.torso); mesh(B(0.1,0.3,0.11),o.coat?std(0xf8f8f8,0.7):shirt,0,-0.15,0,sh); const el=group(0,-0.3,0,sh); mesh(B(0.085,0.26,0.095),o.coat?std(0xf8f8f8,0.7):skin,0,-0.13,0,el); mesh(S(0.05,10,8),skin,0,-0.29,0,el); return [sh,el]; };
+  [P.shL,P.elL]=arm(-0.25); [P.shR,P.elR]=arm(0.25);
+  g.traverse(c=>{ if(c.isMesh){ c.castShadow=true; c.receiveShadow=true; } });
+  const bub=document.createElement('div'); bub.className='bubble'+(o.teacher?' teacher':''); $('bubbles').appendChild(bub); P.bubble=bub; P.bubbleT=0;
+  P.anim={raise:0,raiseT:0,cheer:0,phase:Math.random()*10,walk:0};
+  scene.add(g); people.push(P);
+  return P;
+}
+function speak(P,text,dur=4.5,voice=false){ P.bubble.innerHTML=`<small>${P.o.name}</small>${text}`; P.bubble.style.display='block'; P.bubbleT=dur; if(voice) say(text.replace(/<[^>]+>/g,''), P.o.teacher?1.0:1.45, P.o.teacher?1.05:1.15); }
+
+// 老師
+const teacher=makePerson({name:'陳老師',teacher:true,skin:0xf1c7a5,shirt:0x2f5d8a,pants:0x2b2f3a,hair:0x2b1d14,coat:true,glasses:true,long:false});
+teacher.g.position.set(-0.4,PLAT,-5.4);
+teacher.state={target:V3(-0.4,PLAT,-5.4),point:null,face:0};
+clickable(teacher.g, ()=>onTeacherClick(), '陳老師（點擊互動）');
+
+// 學生
+const STUDENTS=[
+  {name:'小明',skin:0xf2c9a0,shirt:0xffffff,pants:0x1f3a6b,hair:0x111111},
+  {name:'怡君',skin:0xf6d2b5,shirt:0xffffff,pants:0x1f3a6b,hair:0x2a1a10,long:true,skirt:true},
+  {name:'志豪',skin:0xd9a77f,shirt:0x2f9e44,pants:0x343a40,hair:0x111111},
+  {name:'佳穎',skin:0xf3cfb0,shirt:0xffffff,pants:0x1f3a6b,hair:0x3b2416,pony:true,skirt:true},
+  {name:'冠宇',skin:0xe8b993,shirt:0x1971c2,pants:0x343a40,hair:0x161616,glasses:true},
+  {name:'雅婷',skin:0xf6d6bd,shirt:0xffffff,pants:0x1f3a6b,hair:0x1b120c,long:true,skirt:true},
+  {name:'承恩',skin:0xd8a27a,shirt:0xffffff,pants:0x1f3a6b,hair:0x0f0f0f},
+  {name:'品妤',skin:0xf5d0b0,shirt:0xe64980,pants:0x343a40,hair:0x2d1a0f,pony:true},
+  {name:'子軒',skin:0xeec29c,shirt:0xffffff,pants:0x1f3a6b,hair:0x151515,glasses:true},
+];
+const EMPTY=[3,6,8]; // 空座位索引
+let si=0;
+seats.forEach((s,idx)=>{
+  if(EMPTY.includes(idx)||si>=STUDENTS.length){
+    draggable(s.chair,0,[-7.2,7.2,-4.3,6.4],'空椅子（可拖曳）'); return; }
+  const P=makePerson(STUDENTS[si++]);
+  P.g.position.set(s.x,-0.39+0.0,s.z+0.6); P.g.rotation.y=Math.PI;
+  P.hipL.rotation.x=P.hipR.rotation.x=-Math.PI/2; P.kneeL.rotation.x=P.kneeR.rotation.x=Math.PI/2;
+  P.g.position.y = 0.46-0.86+0.04;
+  P.seated=true; P.seat=s;
+  clickable(P.g, ()=>onStudentClick(P), `${P.o.name}（點擊互動）`);
+});
+const students=people.filter(p=>p.seated);
+
+/* =========================================================
+   16. 顯示器繪製
+   ========================================================= */
+function catColor(el){ return CATS[el.cat].c; }
+function drawGap(){
+  const {ctx:x,w,h}=gapScreen; const el=STATE.selected;
+  const g=x.createLinearGradient(0,0,w,h); g.addColorStop(0,'#0e1830'); g.addColorStop(1,'#1b2a4a'); x.fillStyle=g; x.fillRect(0,0,w,h);
+  x.strokeStyle='rgba(120,180,255,.25)'; x.lineWidth=2; for(let i=0;i<w;i+=40){ x.beginPath(); x.moveTo(i,0); x.lineTo(i,h); x.stroke(); }
+  if(!el){
+    x.fillStyle='#fff'; x.textAlign='center'; x.textBaseline='middle'; x.font=`900 92px ${FONT}`; x.fillText('元素週期表',w/2,h*0.4);
+    x.font=`700 38px ${FONT}`; x.fillStyle='#9fc4ff'; x.fillText('Periodic Table of the Elements · 點選元素開始探索',w/2,h*0.78);
+  } else {
+    const c=catColor(el); rr(x,24,24,272,272,24); x.fillStyle=c; x.fill();
+    x.fillStyle='#141414'; x.textAlign='left'; x.font=`700 40px ${FONT}`; x.textBaseline='top'; x.fillText(el.z,44,38);
+    x.textAlign='center'; x.textBaseline='middle'; x.font=`900 128px ${FONT}`; x.fillText(el.sym,160,166); x.font=`700 42px ${FONT}`; x.fillText(el.zh,160,258);
+    x.textAlign='left'; x.fillStyle='#fff'; x.font=`900 72px ${FONT}`; x.fillText(`${el.zh}  ${el.sym}`,330,78);
+    x.font=`700 36px ${FONT}`; x.fillStyle=c; x.fillText(`${CATS[el.cat].zh} · ${el.state}`,330,150);
+    x.fillStyle='#cfe0ff'; x.font=`700 34px ${FONT}`; x.fillText(`原子序 ${el.z}   原子量 ${el.mass}`,330,206); x.fillText(`電子組態 ${el.cfg}`,330,258);
+  }
+  gapScreen.tex.needsUpdate=true;
+}
+function drawBoard(clear=false){
+  const {ctx:x,w,h}=board; const el=STATE.selected;
+  x.fillStyle='#24453a'; x.fillRect(0,0,w,h);
+  for(let i=0;i<70;i++){ x.fillStyle=`rgba(255,255,255,${Math.random()*0.035})`; x.beginPath(); x.ellipse(Math.random()*w,Math.random()*h,40+Math.random()*120,10+Math.random()*30,Math.random(),0,7); x.fill(); }
+  board.tex.needsUpdate=true; if(clear) return;
+  x.fillStyle='rgba(255,255,255,.92)'; x.textAlign='left'; x.textBaseline='top';
+  x.font=`700 44px ${FONT}`; x.fillText('今日主題：元素週期表',40,30);
+  x.strokeStyle='rgba(255,255,255,.6)'; x.lineWidth=3; x.beginPath(); x.moveTo(40,90); x.lineTo(520,92); x.stroke();
+  if(!el){
+    x.font=`500 34px ${FONT}`; ['1. 週期：橫列，共 7 個週期','2. 族：直行，共 18 族','3. 同族元素化學性質相似','4. 原子序 = 質子數 = 電子數'].forEach((t,i)=>x.fillText(t,50,120+i*70));
+  } else {
+    x.fillStyle='#fff59d'; x.font=`900 64px ${FONT}`; x.fillText(`${el.zh}（${el.sym}）`,50,115);
+    x.fillStyle='rgba(255,255,255,.92)'; x.font=`500 34px ${FONT}`;
+    x.fillText(`原子序 Z = ${el.z}，原子量 ≈ ${el.mass}`,50,205);
+    x.fillText(`第 ${el.period} 週期 · ${el.group?'第 '+el.group+' 族':'f 區'}`,50,260);
+    x.fillText(`電子組態：${el.cfg}`,50,315);
+    x.fillStyle='#9ed8ff'; x.fillText(`電子層：${el.shells.join(' , ')}`,50,370);
+    x.fillStyle='#ff9e9e'; x.fillText(`類別：${CATS[el.cat].zh}`,50,425);
+    // 粉筆畫的波耳模型
+    const cx=850, cy=270; x.strokeStyle='rgba(255,255,255,.75)'; x.lineWidth=2.5;
+    el.shells.forEach((n,i)=>{ const r=40+i*(170/Math.max(1,el.shells.length)); x.beginPath(); x.arc(cx,cy,r,0,7); x.stroke();
+      const show=Math.min(n,18); for(let k=0;k<show;k++){ const a=k/show*Math.PI*2+i; x.fillStyle='#9ed8ff'; x.beginPath(); x.arc(cx+Math.cos(a)*r,cy+Math.sin(a)*r,6,0,7); x.fill(); } });
+    x.fillStyle='#ff9e9e'; x.beginPath(); x.arc(cx,cy,24,0,7); x.fill(); x.fillStyle='#24453a'; x.font=`900 24px ${FONT}`; x.textAlign='center'; x.textBaseline='middle'; x.fillText(`+${el.z}`,cx,cy);
+  }
+  board.tex.needsUpdate=true;
+}
+let erasing=0;
+function eraseBoard(){ erasing=1.6; drawBoard(true); sfx((a,t)=>{ a.flameN&&0; for(let i=0;i<5;i++) a.click.triggerAttackRelease('C1','32n',t+i*0.12); }); speak(students[0],'我來幫忙擦黑板！',2.5); }
+function drawTV(){
+  const {ctx:x,w,h}=tv; const el=STATE.selected;
+  const g=x.createLinearGradient(0,0,0,h); g.addColorStop(0,'#0b1020'); g.addColorStop(1,'#141c34'); x.fillStyle=g; x.fillRect(0,0,w,h);
+  x.fillStyle='#ffd43b'; x.font=`900 34px ${FONT}`; x.textAlign='left'; x.textBaseline='top'; x.fillText('▶ 元素資訊站  ELEMENT INFO',36,24);
+  x.fillStyle='#7f8bb0'; x.font=`500 24px ${FONT}`; x.textAlign='right'; const d=new Date(); x.fillText(d.toLocaleTimeString('zh-TW',{hour12:false}),w-36,30);
+  if(!el){ x.textAlign='center'; x.fillStyle='#fff'; x.font=`900 64px ${FONT}`; x.fillText('請點選週期表上的元素',w/2,240); x.fillStyle='#9fc4ff'; x.font=`500 32px ${FONT}`; x.fillText('118 種元素等你探索！',w/2,330);
+    tv.tex.needsUpdate=true; return; }
+  const c=catColor(el); rr(x,36,90,260,260,22); x.fillStyle=c; x.fill();
+  x.fillStyle='#141414'; x.textAlign='left'; x.font=`700 38px ${FONT}`; x.fillText(el.z,56,104);
+  x.textAlign='center'; x.textBaseline='middle'; x.font=`900 120px ${FONT}`; x.fillText(el.sym,166,225); x.font=`700 40px ${FONT}`; x.fillText(el.zh,166,312);
+  x.textAlign='left'; x.textBaseline='top'; x.fillStyle='#fff'; x.font=`900 50px ${FONT}`; x.fillText(`${el.zh}（${el.sym}）`,330,94);
+  const rows=[['類別',CATS[el.cat].zh],['狀態（室溫）',el.state],['原子量',el.mass],['週期／族',`${el.period} ／ ${el.group||'f 區'}`],['電子組態',el.cfg]];
+  x.font=`500 28px ${FONT}`; rows.forEach(([k,v],i)=>{ x.fillStyle='#8ea0c9'; x.fillText(k,330,170+i*40); x.fillStyle=i===0?c:'#fff'; x.fillText(String(v),520,170+i*40); });
+  // 光譜
+  const sx=36, sy=400, sw=w-72, sh=110;
+  x.fillStyle='#8ea0c9'; x.font=`700 24px ${FONT}`; x.fillText(`發射光譜（${SPEC[el.z]?'實際譜線':'示意'}） 380–750 nm`,sx,sy-36);
+  x.fillStyle='#000'; x.fillRect(sx,sy,sw,sh);
+  // 連續光譜淡底
+  for(let i=0;i<sw;i++){ const wl=380+i/sw*370; x.fillStyle=wl2rgb(wl); x.globalAlpha=0.12; x.fillRect(sx+i,sy,1,sh); } x.globalAlpha=1;
+  spectrumOf(el.z).forEach(wl=>{ const px=sx+(wl-380)/370*sw; x.fillStyle=wl2rgb(wl); x.shadowColor=wl2rgb(wl); x.shadowBlur=14; x.fillRect(px-2,sy,4,sh); }); x.shadowBlur=0;
+  x.fillStyle='#8ea0c9'; x.font=`500 20px ${FONT}`; [400,450,500,550,600,650,700,750].forEach(wl=>{ const px=sx+(wl-380)/370*sw; x.fillText(wl,px-16,sy+sh+8); });
+  tv.tex.needsUpdate=true;
+}
+function drawLaptop(){
+  const {ctx:x,w,h}=laptopScr; const el=STATE.selected;
+  x.fillStyle='#f4f6fb'; x.fillRect(0,0,w,h); x.fillStyle='#2f5d8a'; x.fillRect(0,0,w,40);
+  x.fillStyle='#fff'; x.font=`700 22px ${FONT}`; x.textBaseline='middle'; x.textAlign='left'; x.fillText('教學簡報 · 電子排列',14,20);
+  if(!el){ x.fillStyle='#333'; x.font=`700 30px ${FONT}`; x.textAlign='center'; x.fillText('等待選擇元素…',w/2,h/2); laptopScr.tex.needsUpdate=true; return; }
+  x.fillStyle='#222'; x.font=`900 40px ${FONT}`; x.textAlign='left'; x.fillText(`${el.sym}  ${el.zh}`,20,80);
+  const maxN=32, bw=(w-60)/7;
+  el.shells.forEach((n,i)=>{ const bh=n/maxN*190; x.fillStyle=['#4dabf7','#51cf66','#ffd43b','#ff922b','#ff6b6b','#cc5de8','#20c997'][i]; x.fillRect(30+i*bw,320-bh,bw-12,bh);
+    x.fillStyle='#222'; x.font=`700 20px ${FONT}`; x.textAlign='center'; x.fillText(n,30+i*bw+(bw-12)/2,310-bh); x.fillStyle='#777'; x.fillText('KLMNOPQ'[i],30+i*bw+(bw-12)/2,340); });
+  laptopScr.tex.needsUpdate=true;
+}
+function drawTablet(){
+  const {ctx:x,w,h}=tabletCv; const el=STATE.selected;
+  const g=x.createLinearGradient(0,0,w,h); g.addColorStop(0,'#1d2b4f'); g.addColorStop(1,'#0f1730'); x.fillStyle=g; x.fillRect(0,0,w,h);
+  x.textAlign='center'; x.textBaseline='middle';
+  if(el){ x.fillStyle=catColor(el); rr(x,18,22,110,132,14); x.fill(); x.fillStyle='#141414'; x.font=`900 56px ${FONT}`; x.fillText(el.sym,73,82); x.font=`700 24px ${FONT}`; x.fillText(el.zh,73,130);
+    x.fillStyle='#fff'; x.font=`700 22px ${FONT}`; x.textAlign='left'; x.fillText(`Z=${el.z}`,142,58); x.fillText(el.shells.join('·'),142,96); x.fillStyle='#9fc4ff'; x.fillText(CATS[el.cat].zh,142,132); }
+  else { x.fillStyle='#fff'; x.font=`700 26px ${FONT}`; x.fillText('電子課本',w/2,h/2); }
+  tabletCv.tex.needsUpdate=true;
+}
+function drawScore(){
+  const {ctx:x,w,h}=scoreboard; const q=STATE.quiz;
+  x.fillStyle='#0a0d14'; x.fillRect(0,0,w,h);
+  x.fillStyle='#ff922b'; x.font=`900 46px ${FONT}`; x.textAlign='center'; x.textBaseline='top'; x.fillText('🏆 隨堂測驗計分板',w/2,22);
+  const score=q?q.score:(STATE.lastScore||0), total=q?q.total:(STATE.lastTotal||0), streak=q?q.streak:0;
+  const seg=(t,v,cx,col)=>{ x.fillStyle='#7f8bb0'; x.font=`700 30px ${FONT}`; x.fillText(t,cx,110); x.fillStyle=col; x.font=`900 130px "Courier New",monospace`; x.shadowColor=col; x.shadowBlur=20; x.fillText(String(v).padStart(2,'0'),cx,160); x.shadowBlur=0; };
+  seg('答對',score,w*0.2,'#51cf66'); seg('作答',total,w*0.5,'#4dabf7'); seg('連對',streak,w*0.8,'#ffd43b');
+  x.fillStyle=q?'#fff':'#7f8bb0'; x.font=`700 32px ${FONT}`; x.fillText(q?`題目：${q.text}`:'按右上角「隨堂測驗」開始挑戰！',w/2,350);
+  const acc=total?Math.round(score/total*100):0; x.fillStyle='#1c2233'; rr(x,80,420,w-160,30,15); x.fill(); x.fillStyle='#51cf66'; rr(x,80,420,Math.max(30,(w-160)*acc/100),30,15); x.fill();
+  x.fillStyle='#fff'; x.font=`700 22px ${FONT}`; x.fillText(`正確率 ${acc}%`,w/2,424);
+  scoreboard.tex.needsUpdate=true;
+}
+const sensors={room:24.6,hum:58,co2:620,bench:24.6};
+function drawSensors(t){
+  // 牆上實驗室監測
+  { const {ctx:x,w,h}=labPanel; x.fillStyle='#0b1220'; x.fillRect(0,0,w,h);
+    x.fillStyle='#4dabf7'; x.font=`900 34px ${FONT}`; x.textAlign='left'; x.textBaseline='top'; x.fillText('實驗室環境監測',24,18);
+    x.fillStyle=STATE.flame?'#ff6b6b':'#51cf66'; x.beginPath(); x.arc(w-40,38,12,0,7); x.fill();
+    const gauge=(cx,cy,r,val,min,max,label,unit,col)=>{ const k=(val-min)/(max-min); x.lineWidth=18; x.strokeStyle='#1e2a40'; x.beginPath(); x.arc(cx,cy,r,Math.PI*0.75,Math.PI*2.25); x.stroke();
+      x.strokeStyle=col; x.beginPath(); x.arc(cx,cy,r,Math.PI*0.75,Math.PI*(0.75+1.5*Math.max(0,Math.min(1,k)))); x.stroke();
+      x.fillStyle='#fff'; x.font=`900 40px ${FONT}`; x.textAlign='center'; x.textBaseline='middle'; x.fillText(val.toFixed(1),cx,cy); x.font=`500 20px ${FONT}`; x.fillStyle='#8ea0c9'; x.fillText(unit,cx,cy+34); x.fillText(label,cx,cy+r+14); };
+    gauge(120,180,80,sensors.bench,15,80,'桌面溫度','°C',sensors.bench>40?'#ff6b6b':'#ffd43b');
+    gauge(345,180,80,sensors.hum,0,100,'相對濕度','%','#4dabf7');
+    gauge(570,180,80,sensors.co2/10,30,150,'CO₂ (×10 ppm)','ppm/10','#51cf66');
+    x.fillStyle='#8ea0c9'; x.font=`500 20px ${FONT}`; x.textAlign='left'; x.textBaseline='top';
+    x.fillText(`本生燈：${STATE.flame?'燃燒中 🔥':'關閉'}   攪拌器：${STATE.stir?'運轉':'停止'}   燒杯 pH：${BEAKER_STATES[STATE.beaker].pH}`,24,h-40);
+    labPanel.tex.needsUpdate=true; }
+  // 門邊環境面板
+  { const {ctx:x,w,h}=envPanel; x.fillStyle='#10161f'; x.fillRect(0,0,w,h); x.fillStyle='#fff'; x.font=`900 30px ${FONT}`; x.textAlign='left'; x.textBaseline='top'; x.fillText('教室狀態',18,14);
+    const items=[['🌡 室溫',`${sensors.room.toFixed(1)} °C`],['💧 濕度',`${sensors.hum.toFixed(0)} %`],['🫧 CO₂',`${sensors.co2.toFixed(0)} ppm`],['💡 照明',STATE.lights?'開':'關'],['🌀 吊扇',STATE.fans?'運轉':'停止'],['❄ 冷氣',STATE.ac?'26 °C':'關']];
+    x.font=`700 24px ${FONT}`; items.forEach(([k,v],i)=>{ const cx=18+(i%2)*205, cy=62+Math.floor(i/2)*70; x.fillStyle='#1b2433'; rr(x,cx,cy,192,58,10); x.fill(); x.fillStyle='#8ea0c9'; x.fillText(k,cx+10,cy+4); x.fillStyle='#fff'; x.fillText(v,cx+10,cy+30); });
+    envPanel.tex.needsUpdate=true; }
+  // pH 計
+  { const {ctx:x,w,h}=phScr; const s=BEAKER_STATES[STATE.beaker]; x.fillStyle='#a8c69f'; x.fillRect(0,0,w,h); x.fillStyle='#16210f'; x.font=`900 56px "Courier New",monospace`; x.textAlign='center'; x.textBaseline='middle';
+    const jitter=(beakerA.userData.fizz||0)>0?(Math.random()-0.5)*0.4:(Math.random()-0.5)*0.02; x.fillText((s.pH+jitter).toFixed(2),w/2-14,h/2+4); x.font=`700 20px ${FONT}`; x.fillText('pH',w-26,h/2+14); phScr.tex.needsUpdate=true; }
+  // 天平
+  { const {ctx:x,w,h}=balScr; x.fillStyle='#9fd8a8'; x.fillRect(0,0,w,h); x.fillStyle='#0d240f'; x.font=`900 44px "Courier New",monospace`; x.textAlign='right'; x.textBaseline='middle';
+    const m=STATE.selected?STATE.selected.mass:0; x.fillText(`${Number(m).toFixed(2)} g`,w-12,h/2+2); balScr.tex.needsUpdate=true; }
+  // 冷氣顯示
+  { const {ctx:x,w,h}=acScreen; x.fillStyle='#111'; x.fillRect(0,0,w,h); if(STATE.ac){ x.fillStyle='#4dd0ff'; x.font=`900 34px ${FONT}`; x.textAlign='center'; x.textBaseline='middle'; x.fillText('26°C',w/2,h/2+2);} acScreen.tex.needsUpdate=true; }
+}
+function drawScope(t){
+  const {ctx:x,w,h}=scopeScr; x.fillStyle='#03140a'; x.fillRect(0,0,w,h);
+  x.strokeStyle='rgba(60,255,140,.15)'; x.lineWidth=1; for(let i=0;i<=8;i++){ x.beginPath(); x.moveTo(i*w/8,0); x.lineTo(i*w/8,h); x.stroke(); } for(let i=0;i<=6;i++){ x.beginPath(); x.moveTo(0,i*h/6); x.lineTo(w,i*h/6); x.stroke(); }
+  x.strokeStyle='#3dff8c'; x.lineWidth=2.5; x.shadowColor='#3dff8c'; x.shadowBlur=8; x.beginPath();
+  const mode=STATE.scopeMode||0; const el=STATE.selected;
+  if(mode===0 && AU.ready && AU.on){ const v=AU.wave.getValue(); for(let i=0;i<v.length;i++){ const px=i/(v.length-1)*w, py=h/2-v[i]*h*1.6; i?x.lineTo(px,py):x.moveTo(px,py); } }
+  else if(mode===2){ x.stroke(); x.beginPath(); x.shadowBlur=0; const n=24; for(let i=0;i<n;i++){ const v=(Math.sin(t*3+i*0.7)*0.5+0.5)*(0.3+0.7*Math.abs(Math.sin(i*(el?el.z:3)*0.37))); x.fillStyle=`hsl(${140-i*4},90%,55%)`; x.fillRect(i*w/n+2,h-v*h*0.9,w/n-4,v*h*0.9);} }
+  else { const f=el?1+el.z/20:2; for(let i=0;i<=w;i+=2){ const py=h/2+Math.sin(i/w*Math.PI*2*f*2+t*6)*h*0.3*(mode===0?0.15+0.1*Math.sin(t):1); i?x.lineTo(i,py):x.moveTo(i,py); } }
+  x.stroke(); x.shadowBlur=0;
+  x.fillStyle='#3dff8c'; x.font=`700 16px ${FONT}`; x.textAlign='left'; x.textBaseline='top'; x.fillText(['CH1 · AUDIO','CH2 · SINE','FFT'][mode]+(el?`  ${el.sym}`:''),8,6);
+  scopeScr.tex.needsUpdate=true;
+}
+
+/* =========================================================
+   17. 互動邏輯
+   ========================================================= */
+function selectElement(z,{voice=true,teacherTalk=true}={}){
+  const el=EL(z); STATE.selected=el;
+  tiles.forEach(t=>t.userData.sel = t.userData.el.z===z);
+  buildAtom(el); drawGap(); drawBoard(); drawTV(); drawLaptop(); drawTablet();
+  sample.material.color.set(catColor(el));
+  if(STATE.flame) setFlameColor();
+  showInfo(el);
+  sfx((a,t)=>{ const n=elementNote(el); a.poly.triggerAttackRelease(el.cat==='noble'?[n,Tone.Frequency(n).transpose(7).toNote(),Tone.Frequency(n).transpose(12).toNote()]:[n,Tone.Frequency(n).transpose(7).toNote()],'8n',t); a.bell.triggerAttackRelease(Tone.Frequency(n).transpose(24).toNote(),'32n',t+0.02); });
+  // 老師走過去指著元素
+  const tile=tiles[z-1]; const tx=Math.max(-3.6,Math.min(3.6,tile.position.x+0.55));
+  teacher.state.target.set(tx,PLAT,-5.7); teacher.state.point=tile.position.clone();
+  if(teacherTalk) speak(teacher,`這是 <b>${el.zh}（${el.sym}）</b>，原子序 ${el.z}，屬於${CATS[el.cat].zh}。${el.fact}`,7,voice);
+  // 學生轉頭看
+  students.forEach(s=>s.lookAt=tile.position);
+}
+function onTileClick(el){
+  if(STATE.quiz){ answerQuiz(el); return; }
+  selectElement(el.z);
+}
+function onTeacherClick(){
+  if(STATE.quiz){ speak(teacher,`題目是：${STATE.quiz.text}`,5,true); return; }
+  const picks=[1,2,6,7,8,11,13,14,17,19,20,26,29,47,53,79,80,92,10,12];
+  const z=picks[Math.floor(Math.random()*picks.length)];
+  selectElement(z);
+  teacher.anim.raise=1;
+}
+const STUDENT_LINES=[
+  el=>`老師！${el?el.zh+'的電子層是 '+el.shells.join('、'):'週期表有 118 個元素'}！`,
+  ()=>'同一族的元素，最外層電子數相同喔！',
+  ()=>'週期表是門得列夫在 1869 年整理出來的～',
+  el=>el?`${el.sym} 的原子量大約是 ${Math.round(el.mass)}！`:'我最喜歡金（Au）！',
+  ()=>'惰性氣體為什麼那麼穩定？因為最外層填滿了！',
+  ()=>'金屬大多在週期表的左邊和中間～',
+  el=>el&&el.state==='氣體'?`${el.zh}在室溫是氣體耶！`:'鹵素是第 17 族！',
+  ()=>'我想做焰色試驗！鈉是黃色、銅是綠色！'
+];
+function onStudentClick(P){
+  P.anim.raiseT=3.5;
+  sfx(a=>a.blip.triggerAttackRelease(['E5','G5','A5','C6'][Math.floor(Math.random()*4)],'16n'));
+  if(STATE.quiz){ const el=STATE.quiz.answer; const hint=Math.random()<0.5?`提示：它是${CATS[el.cat].zh}！`:`提示：它在第 ${el.period} 週期！`; speak(P,`我知道！${hint}`,4,true); return; }
+  const line=STUDENT_LINES[Math.floor(Math.random()*STUDENT_LINES.length)](STATE.selected);
+  speak(P,line,4.5,true);
+  setTimeout(()=>{ if(teacher.bubbleT<=0) speak(teacher,`${P.o.name}說得很好！`,2.5,false); },2600);
+}
+function toggleFlame(force){
+  STATE.flame = force!==undefined?force:!STATE.flame; flameG.visible=STATE.flame; setFlameColor(); updateLoops();
+  sfx((a,t)=>{ if(STATE.flame){ a.click.triggerAttackRelease('C4','32n',t); a.bell.triggerAttackRelease('G4','16n',t+0.05);} else a.click.triggerAttackRelease('A2','32n',t); });
+  const el=STATE.selected;
+  if(STATE.flame) toast(el?`焰色試驗：${el.zh}（${el.sym}）${FLAME[el.z]?'':'沒有明顯焰色'}`:'本生燈點燃（藍色火焰）');
+  else toast('本生燈熄滅');
+}
+function setFlameColor(){
+  const el=STATE.selected; const col=new THREE.Color(el&&FLAME[el.z]?FLAME[el.z]:'#4f8cff');
+  flameOuter.material.color.copy(col); flameInner.material.color.copy(col.clone().lerp(new THREE.Color("#ffffff"),0.3)); flameLight.color.copy(col);
+}
+function applyLights(){
+  panelMats.forEach(m=>m.emissiveIntensity=STATE.lights?1.6:0.02);
+  ceilLights.forEach(l=>l.visible=STATE.lights);
+  hemi.intensity=STATE.lights?0.55:0.12;
+  scene.environment=STATE.lights?envTex:null;
+  rocker.rotation.x=STATE.lights?-0.25:0.25;
+}
+applyLights();
+
+/* ---------- 測驗 ---------- */
+const QUIZ_POOL=[...Array.from({length:36},(_,i)=>i+1),47,50,53,54,55,56,74,78,79,80,82,86,88,92];
+function startQuiz(){ STATE.quiz={score:0,total:0,streak:0}; $('bQuiz').classList.add('on'); $('quizbar').classList.add('show'); flyTo(VIEWS.table); nextQuestion(); }
+function stopQuiz(){ if(!STATE.quiz) return; STATE.lastScore=STATE.quiz.score; STATE.lastTotal=STATE.quiz.total; speak(teacher,`測驗結束！你答對了 ${STATE.quiz.score} 題，太棒了！`,4,true); STATE.quiz=null; $('bQuiz').classList.remove('on'); $('quizbar').classList.remove('show'); drawScore(); }
+function nextQuestion(){
+  const q=STATE.quiz; if(!q) return;
+  const z=QUIZ_POOL[Math.floor(Math.random()*QUIZ_POOL.length)]; const el=EL(z); const type=Math.floor(Math.random()*(el.z<=20?4:3));
+  q.answer=el; q.text = type===0?`請找出元素符號「${el.sym}」` : type===1?`「${el.zh}」在哪裡？` : type===2?`原子序 ${el.z} 是哪個元素？` : `電子層為 ${el.shells.join('、')} 的元素？`;
+  $('quizQ').textContent=q.text; $('quizS').textContent=`答對 ${q.score} / 作答 ${q.total} · 連對 ${q.streak} · 點同學可獲得提示`;
+  speak(teacher,q.text,6,true); drawScore();
+}
+function answerQuiz(el){
+  const q=STATE.quiz; q.total++;
+  const tile=tiles[el.z-1];
+  if(el.z===q.answer.z){ q.score++; q.streak++; tile.userData.flash=1; tile.userData.flashCol=0x51cf66;
+    sfx((a,t)=>{ a.poly.triggerAttackRelease(['C5','E5','G5'],'16n',t); a.poly.triggerAttackRelease(['C6'],'8n',t+0.12); });
+    flash('#51cf66'); speak(teacher,`答對了！就是 ${el.zh}（${el.sym}）！`,2.5,true); students.forEach((s,i)=>{ s.anim.cheer=2.0+i*0.05; });
+    selectElement(el.z,{teacherTalk:false}); setTimeout(nextQuestion,2300);
+  } else { q.streak=0; tile.userData.flash=1; tile.userData.flashCol=0xff3b3b;
+    sfx((a,t)=>{ a.buzz.triggerAttackRelease('C2','8n',t); a.buzz.triggerAttackRelease('B1','8n',t+0.15); });
+    flash('#ff6b6b'); speak(teacher,`那是 ${el.zh}（${el.sym}），再想想看！提示：它是${CATS[q.answer.cat].zh}。`,4,true);
+  }
+  $('quizS').textContent=`答對 ${q.score} / 作答 ${q.total} · 連對 ${q.streak} · 點同學可獲得提示`; drawScore();
+}
+function flash(col){ const f=$('flash'); f.style.background=`radial-gradient(circle,transparent 55%,${col}55)`; f.style.opacity=1; setTimeout(()=>f.style.opacity=0,350); }
+
+/* ---------- UI ---------- */
+let toastTimer=0; const toastEl=document.createElement('div'); toastEl.className='panel'; Object.assign(toastEl.style,{position:'fixed',left:'50%',bottom:'64px',transform:'translateX(-50%)',padding:'8px 14px',fontSize:'14px',fontWeight:'700',display:'none',zIndex:6,whiteSpace:'nowrap',maxWidth:'calc(100vw - 32px)',overflow:'hidden',textOverflow:'ellipsis'}); document.body.appendChild(toastEl);
+function toast(msg){ toastEl.textContent=msg; toastEl.style.display='block'; clearTimeout(toastTimer); toastTimer=setTimeout(()=>toastEl.style.display='none',2600); }
+function showInfo(el){
+  const c=catColor(el); $('iTile').style.background=c; $('iZ').textContent=el.z; $('iSym').textContent=el.sym; $('iZh').textContent=el.zh;
+  $('iName').textContent=`${el.zh}（${el.sym}）`; $('iCat').innerHTML=`<span style="color:${c}">●</span> ${CATS[el.cat].zh} · ${el.state}`;
+  $('iDl').innerHTML=[['原子序',el.z],['原子量',el.mass],['週期',el.period],['族',el.group||'f 區'],['電子層',el.shells.join(', ')],['組態',el.cfg]].map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('');
+  $('iFact').textContent='💡 '+el.fact; $('info').classList.add('show');
+}
+$('infoClose').onclick=()=>$('info').classList.remove('show');
+$('bFlame').onclick=()=>{ flyTo(VIEWS.lab); setTimeout(()=>toggleFlame(true),600); };
+$('bSpeak').onclick=()=>{ if(STATE.selected) selectElement(STATE.selected.z); };
+$('bHome').onclick=()=>{ stopTour(); flyTo(VIEWS.home); };
+$('bTable').onclick=()=>{ stopTour(); flyTo(VIEWS.table); };
+$('bLab').onclick=()=>{ stopTour(); flyTo(VIEWS.lab); };
+$('bStage').onclick=()=>{ stopTour(); flyTo(VIEWS.stage); };
+$('bQuiz').onclick=()=>{ STATE.quiz?stopQuiz():startQuiz(); };
+$('bSound').onclick=()=>{ AU.on=!AU.on; $('bSound').classList.toggle('on',AU.on); $('bSound').firstChild.textContent=AU.on?'🔊':'🔇';
+  if(AU.ready) AU.master.gain.rampTo(AU.on?0.9:0,0.2); if(!AU.on&&'speechSynthesis' in window) speechSynthesis.cancel(); updateLoops(); };
+$('bTour').onclick=()=>{ STATE.tour?stopTour():startTour(); };
+// 圖例 / 類別篩選
+{ const lg=$('legend'); Object.entries(CATS).forEach(([k,v])=>{ const ch=document.createElement('div'); ch.className='chip'; ch.innerHTML=`<i style="background:${v.c}"></i>${v.zh}`;
+  ch.onclick=()=>{ STATE.filter = STATE.filter===k?null:k; [...lg.children].forEach(c=>c.classList.toggle('on',c===ch&&STATE.filter===k)); sfx(a=>a.blip.triggerAttackRelease('D6','32n'));
+    if(STATE.filter){ toast(`${v.zh}：${CAT_FACT[k]}`); } };
+  lg.appendChild(ch); }); }
+// 開場迷你週期表
+{ const m=$('mini'); [1,2,6,8,11,26].forEach(z=>{ const e=EL(z); const d=document.createElement('div'); d.style.background=catColor(e); d.textContent=e.sym; m.appendChild(d); }); }
+
+/* ---------- 鏡頭動畫 ---------- */
+let tween=null;
+function flyTo(v,dur=1.5){ tween={p0:camera.position.clone(),t0:controls.target.clone(),p1:viewPos(v),t1:V3(...v.t),s:0,dur}; }
+const TOUR=[{v:'home',d:4},{v:'table',d:5,act:()=>selectElement(6)},{v:'stage',d:5,act:()=>selectElement(8)},{v:'lab',d:6,act:()=>{ selectElement(11,{teacherTalk:false}); toggleFlame(true); }},{v:'students',d:5,act:()=>onStudentClick(students[2])},{v:'back',d:5},{v:'home',d:3,act:()=>toggleFlame(false)}];
+function startTour(){ STATE.tour={i:-1,t:0}; $('bTour').classList.add('on'); nextTour(); }
+function nextTour(){ const T=STATE.tour; if(!T) return; T.i++; if(T.i>=TOUR.length){ stopTour(); return; } const s=TOUR[T.i]; flyTo(VIEWS[s.v],2); T.t=s.d+2; if(s.act) setTimeout(()=>{ if(STATE.tour) s.act(); },1600); }
+function stopTour(){ if(!STATE.tour) return; STATE.tour=null; $('bTour').classList.remove('on'); }
+
+/* =========================================================
+   18. 指標事件：點擊 / 拖曳 / 懸停
+   ========================================================= */
+const ray=new THREE.Raycaster(); const ndc=new THREE.Vector2();
+const pickables=[];
+function visibleChain(o){ while(o){ if(!o.visible) return false; o=o.parent; } return true; }
+function pick(cx,cy){
+  ndc.set(cx/innerWidth*2-1, -(cy/innerHeight)*2+1); ray.setFromCamera(ndc,camera);
+  const hits=ray.intersectObjects(scene.children,true);
+  for(const h of hits){ if(h.object.userData.noPick||!visibleChain(h.object)) continue; if(h.object.isLineSegments) continue;
+    let o=h.object; while(o){ if(o.userData.click||o.userData.drag) return {obj:o,point:h.point}; o=o.parent; } return null; }
+  return null;
+}
+const container=$('app');
+let down=null, dragging=null;
+const dragPlane=new THREE.Plane(), dragHit=new THREE.Vector3();
+container.addEventListener('pointerdown',e=>{
+  tween=null; if(STATE.tour && e.isPrimary) stopTour();
+  if(!e.isPrimary){ down=null; return; }
+  down={x:e.clientX,y:e.clientY,t:performance.now()};
+  const hit=pick(e.clientX,e.clientY);
+  if(hit && hit.obj.userData.drag){
+    const d=hit.obj.userData.drag; const wp=new THREE.Vector3(); hit.obj.getWorldPosition(wp);
+    dragPlane.set(V3(0,1,0),-d.y); ray.ray.intersectPlane(dragPlane,dragHit);
+    dragging={obj:hit.obj,off:wp.clone().sub(dragHit),moved:false,d};
+    controls.enabled=false; e.stopPropagation(); container.style.cursor='grabbing';
+  }
+},true);
+window.addEventListener('pointermove',e=>{
+  if(dragging){
+    ndc.set(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight)*2+1); ray.setFromCamera(ndc,camera);
+    if(ray.ray.intersectPlane(dragPlane,dragHit)){
+      const [x0,x1,z0,z1]=dragging.d.bounds; const target=dragHit.clone().add(dragging.off);
+      target.x=Math.max(x0,Math.min(x1,target.x)); target.z=Math.max(z0,Math.min(z1,target.z));
+      const parent=dragging.obj.parent; const local=parent.worldToLocal(V3(target.x,dragging.d.y,target.z));
+      dragging.obj.position.x=local.x; dragging.obj.position.z=local.z;
+      if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>6){ if(!dragging.moved) sfx(a=>a.click.triggerAttackRelease('E3','64n')); dragging.moved=true; dragging.obj.userData.lift=1; }
+    }
+    return;
+  }
+  if(e.pointerType==='mouse') hoverQueued={x:e.clientX,y:e.clientY};
+});
+window.addEventListener('pointerup',e=>{
+  if(!e.isPrimary) return;
+  const wasDrag=dragging; if(dragging){ controls.enabled=true; dragging.obj.userData.lift=0; container.style.cursor=''; dragging=null; }
+  if(!down) return;
+  const moved=Math.hypot(e.clientX-down.x,e.clientY-down.y), dt=performance.now()-down.t; down=null;
+  if(wasDrag && wasDrag.moved){ sfx(a=>a.click.triggerAttackRelease('C3','64n')); return; }
+  if(moved<8 && dt<600){ const hit=pick(e.clientX,e.clientY); if(hit && hit.obj.userData.click){ hit.obj.userData.click(hit); } }
+});
+let hoverQueued=null, hovered=null;
+const tipEl=$('tip');
+function processHover(){
+  if(!hoverQueued) return; const {x,y}=hoverQueued; hoverQueued=null;
+  const hit=pick(x,y); const o=hit?hit.obj:null;
+  if(hovered && hovered!==o && hovered.userData.el) hovered.userData.hover=0;
+  hovered=o;
+  if(o){ container.style.cursor=o.userData.drag?'grab':'pointer'; if(o.userData.el) o.userData.hover=1;
+    if(o.userData.tip){ tipEl.textContent=o.userData.tip; tipEl.style.display='block'; tipEl.style.left=(x+14)+'px'; tipEl.style.top=(y+14)+'px'; } else tipEl.style.display='none'; }
+  else { container.style.cursor=''; tipEl.style.display='none'; }
+}
+
+/* =========================================================
+   19. 動畫迴圈
+   ========================================================= */
+const clk=new THREE.Clock(); let sensorT=0, scopeT=0, tvT=0;
+const tmpV=new THREE.Vector3(), headW=new THREE.Vector3();
+function updatePerson(P,dt,t){
+  const A=P.anim; A.phase+=dt;
+  if(P.bubbleT>0){ P.bubbleT-=dt; if(P.bubbleT<=0) P.bubble.style.display='none'; }
+  if(P.seated){
+    // 坐姿：寫筆記／轉頭／舉手／歡呼
+    const writing=Math.sin(A.phase*0.7)>0.2;
+    let shRx=-0.85, elRx=-0.95, shLx=-0.85, elLx=-0.95, shRz=0, shLz=0;
+    if(writing){ elRx=-1.05+Math.sin(A.phase*9)*0.06; }
+    if(A.raiseT>0){ A.raiseT-=dt; shRx=-2.95; elRx=-0.15; }
+    if(A.cheer>0){ A.cheer-=dt; const w=Math.sin(A.phase*14)*0.25; shRx=-2.8+w; shLx=-2.8-w; elRx=elLx=-0.2; P.g.position.y=(0.46-0.86+0.04)+Math.abs(Math.sin(A.phase*10))*0.04; } else P.g.position.y=0.46-0.86+0.04;
+    P.shR.rotation.x=damp(P.shR.rotation.x,shRx,8,dt); P.elR.rotation.x=damp(P.elR.rotation.x,elRx,8,dt);
+    P.shL.rotation.x=damp(P.shL.rotation.x,shLx,8,dt); P.elL.rotation.x=damp(P.elL.rotation.x,elLx,8,dt);
+    // 頭看向焦點
+    let yaw=Math.sin(A.phase*0.4)*0.25, pitch=writing&&!A.raiseT?0.35:-0.05;
+    if(P.lookAt){ P.head.getWorldPosition(headW); tmpV.copy(P.lookAt).sub(headW); const worldYaw=Math.atan2(tmpV.x,tmpV.z); yaw=THREE.MathUtils.euclideanModulo(worldYaw-P.g.rotation.y+Math.PI,Math.PI*2)-Math.PI; yaw=Math.max(-1,Math.min(1,yaw)); pitch=-Math.atan2(tmpV.y,Math.hypot(tmpV.x,tmpV.z))*0.6; }
+    P.head.rotation.y=damp(P.head.rotation.y,yaw,4,dt); P.head.rotation.x=damp(P.head.rotation.x,pitch,4,dt);
+    P.torso.rotation.x=Math.sin(A.phase*1.3)*0.015;
+    return;
+  }
+  // 老師：走路／指向
+  const st=P.state; tmpV.copy(st.target).sub(P.g.position); tmpV.y=0; const dist=tmpV.length();
+  if(dist>0.04){
+    const sp=Math.min(dist,1.3*dt); tmpV.normalize(); P.g.position.addScaledVector(tmpV,sp);
+    const yaw=Math.atan2(tmpV.x,tmpV.z); P.g.rotation.y=dampAngle(P.g.rotation.y,yaw,10,dt);
+    A.walk+=dt*9; const s=Math.sin(A.walk);
+    P.hipL.rotation.x=s*0.5; P.hipR.rotation.x=-s*0.5; P.kneeL.rotation.x=Math.max(0,-s)*0.6; P.kneeR.rotation.x=Math.max(0,s)*0.6;
+    P.shL.rotation.x=-s*0.4; P.shR.rotation.x=s*0.4; P.elL.rotation.x=P.elR.rotation.x=-0.25; P.g.position.y=PLAT+Math.abs(Math.cos(A.walk))*0.025;
+  } else {
+    P.hipL.rotation.x=damp(P.hipL.rotation.x,0,8,dt); P.hipR.rotation.x=damp(P.hipR.rotation.x,0,8,dt); P.kneeL.rotation.x=damp(P.kneeL.rotation.x,0,8,dt); P.kneeR.rotation.x=damp(P.kneeR.rotation.x,0,8,dt); P.g.position.y=PLAT;
+    if(st.point){
+      tmpV.copy(st.point).sub(P.g.position); const yaw=Math.atan2(tmpV.x,tmpV.z)-0.35; P.g.rotation.y=dampAngle(P.g.rotation.y,yaw,6,dt);
+      const elev=Math.atan2(st.point.y-(P.g.position.y+1.36),Math.hypot(tmpV.x,tmpV.z));
+      P.shR.rotation.x=damp(P.shR.rotation.x,-(Math.PI/2+elev),6,dt); P.shR.rotation.z=damp(P.shR.rotation.z,0.35,6,dt); P.elR.rotation.x=damp(P.elR.rotation.x,0,6,dt);
+      P.shL.rotation.x=damp(P.shL.rotation.x,-0.2,6,dt); P.elL.rotation.x=damp(P.elL.rotation.x,-1.2,6,dt);
+      P.head.rotation.y=damp(P.head.rotation.y,0.5+Math.sin(t*0.8)*0.3,3,dt);
+      st.pointT=(st.pointT||0)+dt; if(st.pointT>7){ st.point=null; st.pointT=0; }
+    } else {
+      P.g.rotation.y=dampAngle(P.g.rotation.y,0,3,dt);
+      const gest=Math.sin(t*1.7);
+      P.shR.rotation.x=damp(P.shR.rotation.x,P.bubbleT>0?-0.6+gest*0.25:0,5,dt); P.shR.rotation.z=damp(P.shR.rotation.z,0,5,dt); P.elR.rotation.x=damp(P.elR.rotation.x,P.bubbleT>0?-1.0:-0.15,5,dt);
+      P.shL.rotation.x=damp(P.shL.rotation.x,P.bubbleT>0?-0.4-gest*0.2:0,5,dt); P.elL.rotation.x=damp(P.elL.rotation.x,P.bubbleT>0?-0.9:-0.15,5,dt);
+      P.head.rotation.y=damp(P.head.rotation.y,Math.sin(t*0.5)*0.4,3,dt);
+      // 閒置時偶爾走動
+      st.idle=(st.idle||0)+dt; if(st.idle>9 && P.bubbleT<=0){ st.idle=0; st.target.set(-3+Math.random()*6,PLAT,-5.6+Math.random()*0.6); }
+    }
+  }
+  if(st.point) st.idle=0;
+}
+function dampAngle(a,b,l,dt){ let d=THREE.MathUtils.euclideanModulo(b-a+Math.PI,Math.PI*2)-Math.PI; return a+d*(1-Math.exp(-l*dt)); }
+
+const dummyColor=new THREE.Color();
+function frame(forceDt){
+  const dt=forceDt??Math.min(clk.getDelta(),0.05), t=forceDt?(clk.elapsedTime+=forceDt):clk.elapsedTime;
+  if(tween){ tween.s+=dt/tween.dur; const k=ease(Math.min(1,tween.s)); camera.position.lerpVectors(tween.p0,tween.p1,k); controls.target.lerpVectors(tween.t0,tween.t1,k); if(tween.s>=1) tween=null; }
+  if(STATE.tour){ STATE.tour.t-=dt; if(STATE.tour.t<=0) nextTour(); }
+  controls.update();
+  // 限制鏡頭目標不離開教室太遠
+  controls.target.x=Math.max(-12,Math.min(12,controls.target.x)); controls.target.z=Math.max(-12,Math.min(12,controls.target.z)); controls.target.y=Math.max(0,Math.min(5,controls.target.y));
+  // 娃娃屋剖面：鏡頭在牆外 → 隱藏該牆
+  WALLS.forEach(w=>{ w.g.visible=!w.test(camera.position); });
+  // 元素方塊
+  tiles.forEach(m=>{ const u=m.userData; const dim=STATE.filter&&u.el.cat!==STATE.filter;
+    const tgt=(u.sel?0.13:0)+(u.hover?0.04:0)+(STATE.filter&&!dim?0.05:0); u.pop=damp(u.pop,tgt,10,dt);
+    m.position.z=u.baseZ+u.pop; const sc=1+u.pop*1.2; m.scale.set(sc,sc,1);
+    u.dim=damp(u.dim,dim?1:0,8,dt);
+    let ei=0.12+(u.sel?0.55+Math.sin(t*5)*0.2:0)+(u.hover?0.25:0);
+    if(u.flash>0){ u.flash-=dt*0.8; u.front.emissive.setHex(u.flashCol); ei=1.2*u.flash+0.2; if(u.flash<=0) u.front.emissive.setHex(0xffffff); }
+    u.front.emissiveIntensity=ei*(1-u.dim*0.9); u.front.color.setScalar(1-u.dim*0.75);
+  });
+  // 吊扇
+  fans.forEach(f=>{ f.speed=damp(f.speed,STATE.fans?7:0,1.2,dt); f.rot.rotation.y+=f.speed*dt; });
+  // 冷氣導風板
+  louver.rotation.x=damp(louver.rotation.x,STATE.ac?0.5+Math.sin(t*0.6)*0.35:0,3,dt);
+  // 門
+  doorPivot.rotation.y=damp(doorPivot.rotation.y,STATE.door?1.6:0,4,dt);
+  // 窗簾 + 日光強度
+  let openSum=0; curtains.forEach(c=>{ c.open=damp(c.open,c.target,3,dt); const s=0.25+0.75*(1-c.open); c.L.scale.x=s; c.R.scale.x=s; openSum+=c.open; });
+  sun.intensity=0.4+2.4*(openSum/3);
+  // 時鐘
+  const now=new Date(); const sec=now.getSeconds()+now.getMilliseconds()/1000, min=now.getMinutes()+sec/60, hr=(now.getHours()%12)+min/60;
+  hSec.rotation.z=-sec/60*Math.PI*2; hMin.rotation.z=-min/60*Math.PI*2; hHour.rotation.z=-hr/12*Math.PI*2;
+  // 原子模型
+  const boost=atom.userData.boost||0; atom.userData.boost=Math.max(0,boost-dt*1.5);
+  atom.rotation.y+=dt*(0.4+boost); atomParts.shells.forEach(s=>s.spin.rotation.z+=dt*s.speed*(1+boost));
+  atom.position.y=1.65+Math.sin(t*1.2)*0.03; ringGlow.material.opacity=1;
+  // 水分子模型
+  const wb=water.userData.boost||0; water.userData.boost=Math.max(0,wb-dt); water.userData.spin.rotation.y+=dt*(0.6+wb*4);
+  // 拖曳中的物品微微抬起
+  interactive.forEach(o=>{ if(o.userData.drag){ const ly=o.userData.lift?0.04:0; o.userData.ly=damp(o.userData.ly||0,ly,12,dt); o.position.y=(o.userData.baseY??(o.userData.baseY=o.position.y))+o.userData.ly; } });
+  // 火焰
+  if(STATE.flame){ const f=1+Math.sin(t*31)*0.08+Math.sin(t*17)*0.06+(Math.random()-0.5)*0.08; flameOuter.scale.set(1/f*1.05,f,1/f*1.05); flameInner.scale.set(1,f*0.9,1); flameLight.intensity=1.6*f; }
+  sensors.bench=damp(sensors.bench,STATE.flame?58:24.6,0.3,dt);
+  sensors.room=damp(sensors.room,STATE.ac?24.5:27.5,0.05,dt)+(Math.random()-0.5)*0.003;
+  sensors.co2=damp(sensors.co2,STATE.door?480:(STATE.flame?820:640),0.08,dt);
+  sensors.hum=damp(sensors.hum,STATE.ac?55:63,0.05,dt);
+  // 氣泡
+  ['A','B'].forEach((k,i)=>{ const b=i?beakerB:beakerA; if(b.userData.fizz>0) b.userData.fizz-=dt; });
+  const bubbleOn=(g)=> g===flask ? STATE.stir : (g.userData.fizz>0);
+  let anyB=false;
+  bubbles.forEach(b=>{ const on=bubbleOn(b.g); if(!on && !b.m.visible) return;
+    b.y+=b.speed*dt*(on?1:1.5); b.a+=dt*2; if(b.y>b.h){ b.y=0; b.m.visible=on; b.rr=Math.random(); }
+    else if(on) b.m.visible=true;
+    const rr2=b.r*Math.sqrt(b.rr); b.m.position.set(Math.cos(b.a)*rr2,(b.flask?b.y0:0.01)+b.y,Math.sin(b.a)*rr2*(b.flask?Math.max(0.3,1-b.y/b.h):1)); if(on) anyB=true; });
+  if(STATE.stir){ flask.userData.bar.rotation.y+=dt*14; if(Math.random()<dt*4) sfx(a=>a.blip.triggerAttackRelease(500+Math.random()*700,'64n')); }
+  // 試管抖動 / 天平樣品
+  interactive.forEach(o=>{ if(o.userData.wiggle>0){ o.userData.wiggle-=dt*1.5; o.rotation.z=Math.sin(t*40)*0.15*o.userData.wiggle; if(o.userData.wiggle<=0) o.rotation.z=0; } });
+  if(sample.userData.drop>0){ sample.userData.drop=Math.max(0,sample.userData.drop-dt*0.6); } sample.position.y=0.095+(sample.userData.drop||0);
+  // 投影機 LED
+  projLed.color.setHex(Math.sin(t*3)>0?0x22ff66:0x0a4020);
+  // 黑板擦拭
+  if(erasing>0){ erasing-=dt; eraser.position.x=-5.25+Math.sin(t*6)*1.2; eraser.position.y=2.2+Math.cos(t*9)*0.4; if(erasing<=0){ eraser.position.set(-4.5,1.545,-HZ+0.11); drawBoard(); } }
+  // 人物
+  people.forEach(P=>updatePerson(P,dt,t));
+  // 對話框位置
+  people.forEach(P=>{ if(P.bubbleT<=0) return; P.head.getWorldPosition(headW); headW.y+=0.3; headW.project(camera);
+    if(headW.z>1||headW.z<-1){ P.bubble.style.visibility='hidden'; return; } P.bubble.style.visibility='visible';
+    const x=(headW.x*0.5+0.5)*innerWidth, y=(-headW.y*0.5+0.5)*innerHeight; P.bubble.style.left=Math.max(120,Math.min(innerWidth-120,x))+'px'; P.bubble.style.top=Math.max(60,y)+'px'; });
+  // 儀表 / 螢幕刷新
+  sensorT-=dt; if(sensorT<=0){ sensorT=0.25; drawSensors(t); }
+  scopeT-=dt; if(scopeT<=0){ scopeT=isMobile?0.08:0.05; drawScope(t); }
+  tvT-=dt; if(tvT<=0){ tvT=1; drawTV(); }
+  processHover();
+  renderer.render(scene,camera);
+}
+renderer.setAnimationLoop(()=>frame());
+
+/* ---------- RWD：尺寸、方向、像素比 ---------- */
+function onResize(){
+  const w=innerWidth, h=innerHeight, a=w/h;
+  camera.aspect=a; camera.fov = a<0.8?62:a<1.3?56:50; camera.updateProjectionMatrix();
+  const small = Math.min(w,h)<760 || matchMedia('(pointer:coarse)').matches;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, small?1.6:2));
+  renderer.setSize(w,h);
+  controls.rotateSpeed = small?0.7:0.8;
+}
+let resizeT=0;
+const queueResize=()=>{ clearTimeout(resizeT); resizeT=setTimeout(onResize,80); };
+addEventListener('resize',queueResize);
+addEventListener('orientationchange',()=>setTimeout(onResize,250));
+if(window.visualViewport) visualViewport.addEventListener('resize',queueResize);
+onResize();
+// 分頁隱藏時暫停算繪以省電
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){ renderer.setAnimationLoop(null); if('speechSynthesis' in window) speechSynthesis.cancel(); }
+  else { clk.getDelta(); renderer.setAnimationLoop(()=>frame()); }
+});
+// 手機資訊面板：點把手收合
+$('infoGrip').onclick=()=>$('info').classList.toggle('mini');
+// 全螢幕
+$('bFull').onclick=async()=>{ try{ if(!document.fullscreenElement){ await document.documentElement.requestFullscreen({navigationUI:'hide'}); } else await document.exitFullscreen(); }catch(e){ toast('此瀏覽器不支援全螢幕'); } };
+if(!document.documentElement.requestFullscreen) $('bFull').classList.add('hide');
+
+/* ---------- PWA：Service Worker / 安裝 / 離線提示 ---------- */
+if('serviceWorker' in navigator && location.protocol!=='file:'){
+  navigator.serviceWorker.register('./sw.js').then(reg=>{
+    reg.addEventListener('updatefound',()=>{ const nw=reg.installing; nw&&nw.addEventListener('statechange',()=>{ if(nw.state==='installed'&&navigator.serviceWorker.controller) toast('已有新版本，重新整理即可更新'); }); });
+  }).catch(e=>console.warn('SW 註冊失敗',e));
+}
+let deferredPrompt=null;
+addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); deferredPrompt=e; $('bInstall').classList.remove('hide'); });
+$('bInstall').onclick=async()=>{ if(!deferredPrompt) return; deferredPrompt.prompt(); const r=await deferredPrompt.userChoice; if(r.outcome==='accepted') toast('已安裝到裝置！'); deferredPrompt=null; $('bInstall').classList.add('hide'); };
+addEventListener('appinstalled',()=>$('bInstall').classList.add('hide'));
+const netUpd=()=>{ $('net').style.display=navigator.onLine?'none':'block'; };
+addEventListener('online',()=>{ netUpd(); toast('已恢復連線'); });
+addEventListener('offline',netUpd); netUpd();
+
+/* =========================================================
+   20. 啟動
+   ========================================================= */
+(async()=>{
+  try{ await Promise.race([Promise.all([document.fonts.load(`900 40px "Noto Sans TC"`),document.fonts.load(`700 40px "Noto Sans TC"`),document.fonts.load(`500 40px "Noto Sans TC"`)]),new Promise(r=>setTimeout(r,2500))]); }catch(e){}
+  buildTiles(); drawGap(); drawBoard(); drawTV(); drawLaptop(); drawTablet(); drawScore(); drawSensors(0);
+  buildAtom(EL(1)); atomParts.idle=true;
+  const b=$('bStart'); b.disabled=false; b.textContent='▶ 進入教室'; $('loadMsg').textContent=window.Tone?'建議開啟聲音以聆聽 Tone.js 音效與老師講解':'（音效函式庫未載入，將以靜音模式執行）';
+  b.onclick=async()=>{ $('start').style.display='none'; await initAudio(); speak(teacher,'同學們好！今天我們來認識<b>元素週期表</b>。點選牆上的元素，我會為大家講解！',6,true); students.forEach(s=>s.lookAt=teacher.head.getWorldPosition(new THREE.Vector3())); setTimeout(()=>students.forEach(s=>s.lookAt=null),6000);
+    // PWA 捷徑：?mode=quiz 直接開始測驗、?view=lab|table|stage 指定視角、?el=26 指定元素
+    const q=new URLSearchParams(location.search);
+    if(q.get('view') && VIEWS[q.get('view')]) flyTo(VIEWS[q.get('view')]);
+    const z=parseInt(q.get('el')); if(z>=1&&z<=118) setTimeout(()=>selectElement(z),800);
+    if(q.get('mode')==='quiz') setTimeout(startQuiz,1200);
+  };
+})();
+// 方便測試
+window.__app={STATE,selectElement,ELEMENTS,camera,controls,flyTo,VIEWS,scene,renderer,tick:(n=60)=>{ for(let i=0;i<n;i++) frame(1/30); }};
+</script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+{
+  "id": "./",
+  "name": "化學週期表 3D 教室",
+  "short_name": "週期表教室",
+  "description": "以 Three.js 與 Tone.js 打造的互動 3D 化學週期表教室：118 個元素、老師講解、隨堂測驗、焰色試驗與各式儀表。",
+  "lang": "zh-Hant-TW",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#0d1320",
+  "theme_color": "#0d1320",
+  "categories": ["education", "science"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "screenshots": [
+    { "src": "icons/screenshot-wide.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "桌機全景" },
+    { "src": "icons/screenshot-narrow.png", "sizes": "720x1280", "type": "image/png", "form_factor": "narrow", "label": "手機直式" }
+  ],
+  "shortcuts": [
+    { "name": "隨堂測驗", "short_name": "測驗", "url": "./index.html?mode=quiz", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "實驗桌", "short_name": "實驗", "url": "./index.html?view=lab", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
